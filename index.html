@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Ownland — Володіння (закритий тест)</title>
+<title>OWNLAND · Володіння (закритий тест)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2026%2030%22%3E%3Cpath%20d%3D%22M13%2029C13%2029%202%2018.5%202%2011a11%2011%200%200%201%2022%200c0%207.5-11%2018-11%2018z%22%20fill%3D%22%232c8646%22/%3E%3Cpath%20d%3D%22M7%2012.5%2013%207l6%205.5V18H7z%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2213.5%22%20width%3D%224%22%20height%3D%224.5%22%20fill%3D%22%232c8646%22/%3E%3Cpath%20d%3D%22M13%203.5v3.2%22%20stroke%3D%22%23f4b400%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M13%203.5h4l-1%201.1%201%201.1h-4z%22%20fill%3D%22%23f4b400%22/%3E%3C/svg%3E">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{box-sizing:border-box}
@@ -256,11 +257,11 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
 </style>
 </head>
 <body>
-<div id="loading">Завантаження…</div>
+<div id="loading">OWNLAND · завантаження…</div>
 <button id="bChap" class="chapChip" title="Сюжет: ваш шлях від першого будинку до всієї України"></button>
 <button id="bCity" class="cityChip" title="Усі міста, дозволи і ваш дохід у них">📍 <span id="hCity">Тернопіль</span> <span class="lk" id="hCityLic"></span> ▾</button>
 <header>
-  <div class="logo">🏘️ Володіння<span style="font-size:11px;color:#c62828;margin-left:6px">ТЕСТ</span></div>
+  <div class="logo" style="display:flex;align-items:center;gap:6px"><svg width="26" height="30" viewBox="0 0 26 30" style="flex:none"><path d="M13 29C13 29 2 18.5 2 11a11 11 0 0 1 22 0c0 7.5-11 18-11 18z" fill="#2c8646"/><path d="M7 12.5 13 7l6 5.5V18H7z" fill="#fff"/><rect x="11" y="13.5" width="4" height="4.5" fill="#2c8646"/><path d="M13 3.5v3.2" stroke="#f4b400" stroke-width="1.6"/><path d="M13 3.5h4l-1 1.1 1 1.1h-4z" fill="#f4b400"/></svg><span style="display:flex;flex-direction:column;line-height:1"><b style="font-size:18px;letter-spacing:1.5px;color:#1f5e33">OWNLAND</b><small style="font-size:8.5px;letter-spacing:2.6px;color:#6b7c70;margin-top:2px">ВОЛОДІННЯ</small></span><span style="font-size:11px;color:#c62828;margin-left:4px">ТЕСТ</span></div>
   <button class="btn" id="bProf" title="Ваш профіль" onclick="regDialog()">👤 Увійти</button>
   <button class="btn" id="bShop" title="Магазин прикрас (тест: гривні не справжні)" onclick="shopDialog()">🛍️ <span id="hUah">2 000 ₴</span></button>
   <div class="stat"><small>Баланс</small><b id="hCash">$100</b></div>
@@ -2495,7 +2496,7 @@ const modeHtml=()=>`<div class="botSetup">
   <div class="hint">${Object.values(MODES).map(v=>`<b>${v.name}</b> — ${v.desc}`).join("<br>")}<br>Боти починають у містах вашого регіону (кожен з дозволом лише там) і згодом купують дозволи в інших містах і регіонах.</div></div>`;
 function newGameDialog(first,keepBots){
   if(!keepBots) chosenBots=(G&&G.bots&&G.bots.length)?G.bots.map(b=>b.mode):["neutral","neutral","neutral"];
-  modal(`<h2>${first?"🏘️ Ласкаво просимо у «Володіння»":"🔄 Нова гра"}</h2>
+  modal(`<h2>${first?"🏘️ Ласкаво просимо в OWNLAND":"🔄 Нова гра"}</h2>
    ${first?`<p>Купуйте будинки реальних міст України — усіх ${CT.length} обласних центрів, ${(UA.nAll/1e6).toFixed(1).replace(".",",")} млн будівель: вулиці, мікрорайони, цілі міста, регіони (Захід, Центр, Схід, Південь) і всю Україну. Отримуйте щоденний дохід і змагайтесь з ботами — від 1 до 20, кожен зі своїм характером.</p>`:"<p>Поточний прогрес буде втрачено.</p>"}
    ${first?`<p class="hint" style="background:#f4f7fb;border-radius:8px;padding:8px 10px">${MAP_NOTE}</p>`:""}
    ${first&&OLD_SAVE?`<p class="warn">🗺️ Карта оновилась до всієї України, тож стару гру продовжити не вийде — почніть нову.</p>`:""}
@@ -2822,7 +2823,7 @@ function getProfile(){ return ME&&ME.name?{name:ME.name,email:ME.email}:null; }
 function sbInit(){ try{ if(!window.supabase) return null; SB=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}); }catch(e){ SB=null; } return SB; }
 function esc(t){ return String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function loginDialog(msg){
-  modal(`<h2>🏠 Ownland · Володіння</h2>
+  modal(`<h2>🏠 OWNLAND · Володіння</h2>
    <p class="hint">Закритий тест. Введіть пошту — прийде лист із кнопкою «Увійти» (без пароля). Та сама пошта на телефоні й комп'ютері — той самий прогрес.</p>
    <label style="display:block;margin:10px 0 4px">Пошта</label>
    <input id="lMail" class="btn" style="width:100%;text-align:left" type="email" placeholder="name@gmail.com" autocomplete="email">
