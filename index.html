@@ -1270,7 +1270,9 @@ function updateEvents(){
     else if(!G.events.some(e=>e.type==="fair")) addEvent({type:"fair",until:G.day+1});
   }
 }
-function addEvent(e){ G.events.push(e); if(e.city!=null&&e.city!==curCity) return; newsLog(eventTitle(e)+(e.until>G.day?" (до "+dateStr(gameDate(e.until))+")":" (сьогодні)")); }
+function evCity(e){ return e.city!=null?e.city:e.dist!=null&&DS[e.dist]?DS[e.dist].city:e.street!=null&&ST[e.street]?ST[e.street].city:null; }
+function evMine(e){ const ids=e.dist!=null&&DS[e.dist]?DS[e.dist].blds:e.street!=null&&ST[e.street]?ST[e.street].blds:null; return !!(ids&&ids.some(i=>B[i]&&B[i].owner==="p")); }
+function addEvent(e){ G.events.push(e); const ec=evCity(e); if(ec!=null&&ec!==curCity&&!evMine(e)) return; newsLog(eventTitle(e)+(e.until>G.day?" (до "+dateStr(gameDate(e.until))+")":" (сьогодні)")); }
 /* Новини суперників (03.12): боти коментують свої великі покупки й перекупи вашого майна — за характером.
    Не частіше ніж раз на 2 дні на бота, щоб не засмічувати журнал. */
 const BOT_LINES={
