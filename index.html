@@ -1937,7 +1937,9 @@ function paidVal(k){ if(!G||!G.paidList) return 0; let v=0; for(const [kd,id] of
 const BUYER_PRICE=199, BUYER_DAYS=30;
 function buyerS(){ if(!G) return null; if(!G.buyer) G.buyer={until:0,on:true,mode:"b",order:"asc",s:false,d:false,c:false,cities:[],tot:{n:0,sum:0},today:{day:0,n:0,sum:0}}; return G.buyer; }
 const buyerActive=()=>{ const S=G&&G.buyer; return !!(S&&S.until>G.day); };
-function buyerCities(S){ const lic=CT.map((_,i)=>i).filter(c=>hasLic("p",c)); const sel=(S.cities||[]).filter(c=>lic.includes(c)); return sel.length?sel:lic.includes(curCity)?[curCity]:lic.slice(0,1); }
+function buyerHome(){ return G&&G.startCity!=null?G.startCity:0; }   // 06.12: Скупник працює лише в рідному місті гравця
+function buyerCities(S){ return [buyerHome()]; }
+function buyerFree(){ const c=CT[buyerHome()]; return c?Math.max(0,(c.blds||[]).filter(i=>B[i]&&!B[i].owner).length):0; }
 let BUYER_CACHE=null;   // відсортований список кандидатів: перебудовуємо лише при зміні налаштувань/дозволів і раз на 7 днів (Київ — 230 тис. будинків)
 function buyerList(S){
   const cities=buyerCities(S);
@@ -1990,17 +1992,16 @@ let buyerKey=-1;
 function buyerHtml(){ const S=G&&G.buyer, act=buyerActive();
   return `<div class="sec"><h3>🤖 Скупник</h3>
    ${act?`<p>Працює до <b>дня ${S.until}</b> · ${S.on?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · ${S.mode==="b"?"будинки":S.mode==="sp"?"спецбудівлі":"все підряд"}, ${S.order==="asc"?"від найдешевших":"від найдорожчих"}</p>
-     <p class="hint">Усього куплено: ${S.tot.n} на ${money$(S.tot.sum)}</p>`
-   :`<p class="hint">Щогодини перевіряє гроші й купує вільні будинки за вашими налаштуваннями (у тесті — поки гра відкрита; у спільному світі — і коли гра закрита). Не бере кредитів, не перекуповує, не знімає депозити. ${BUYER_PRICE} ₴ / ${BUYER_DAYS} днів.</p>`}
+     <p class="hint">Місто: ${CT[buyerHome()].name} · усього куплено: ${S.tot.n} на ${money$(S.tot.sum)}${buyerFree()?"":" · <b>усе куплено — відпочиває</b>"}</p>`
+   :`<p class="hint">Щогодини перевіряє гроші й купує вільні будинки у вашому рідному місті за вашими налаштуваннями (у тесті — поки гра відкрита; у спільному світі — і коли гра закрита). Не бере кредитів, не перекуповує, не знімає депозити. ${BUYER_PRICE} ₴ / ${BUYER_DAYS} днів.</p>`}
    <div class="row"><button class="btn on" data-buyer="open">${act?"⚙️ Налаштування":"🤖 Підключити"}</button></div></div>`; }
-function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL();
-  const lic=CT.map((_,i)=>i).filter(c=>hasLic("p",c)), sel=buyerCities(S);
+function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL(), free=buyerFree();
   const rad=(name,val,cur,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="${name}" value="${val}" ${val===cur?"checked":""}> ${label}</label>`;
   const chk=(id,on,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="${id}" ${on?"checked":""}> ${label}</label>`;
   modal(`<h2>🤖 Скупник</h2>
    ${act?`<p>Працює до <b>дня ${S.until}</b>. Сьогодні куплено: ${S.today&&S.today.day===G.day?S.today.n:0}, усього: ${S.tot.n} на ${money$(S.tot.sum)}.</p>`
         :`<p>Щогодини перевіряє гроші й купує вільні об'єкти <b>на всі гроші</b>.<br><span class="hint">У тесті працює, поки гра відкрита; у спільному світі — і коли гра закрита.</span><br><span class="hint">Не бере кредитів, не перекуповує, не знімає депозити. Якщо є кредит — лишає гроші на завтрашній платіж.</span></p>`}
-   <div class="row"><button class="btn on" id="byBuy">${act?"Продовжити":"Підключити"} на ${BUYER_DAYS} днів — ${BUYER_PRICE} ₴</button>${act?`<button class="btn" id="byOn">${S.on?"⏸ Пауза":"▶️ Увімкнути"}</button>`:""}</div>
+   <div class="row"><button class="btn on" id="byBuy" ${free?"":"disabled"}>${act?"Продовжити":"Підключити"} на ${BUYER_DAYS} днів — ${BUYER_PRICE} ₴</button>${act?`<button class="btn" id="byOn">${S.on?"⏸ Пауза":"▶️ Увімкнути"}</button>`:""}</div>
    <p class="hint">У гаманці: ${uah(w.uah)} (тест: гривні не справжні)</p>
    <h3>Що купувати</h3>
    ${rad("byMode","b",S.mode,"🏠 Звичайні будинки")}${rad("byMode","sp",S.mode,"⭐ Спецбудівлі")}${rad("byMode","all",S.mode,"🔀 Все підряд (будинки й спецбудівлі)")}
@@ -2008,14 +2009,13 @@ function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL();
    ${rad("byOrd","asc",S.order,"⬇️ Від найдешевшого")}${rad("byOrd","desc",S.order,"⬆️ Від найдорожчого, на який вистачає")}
    <h3>Також купувати, коли вистачає грошей</h3>
    ${chk("byS",S.s,"🛣️ Вулиці")}${chk("byD",S.d,"🏘️ Райони")}${chk("byC",S.c,"🏙️ Місто")}
-   <h3>Де працювати</h3><p class="hint">Лише міста, де є дозвіл на бізнес.</p>
-   <div style="max-height:150px;overflow:auto">${lic.map(c=>chk("byCt"+c,sel.includes(c),CT[c].name)).join("")}</div>
+   <h3>Де працює</h3><p>Лише у вашому рідному місті — <b>${CT[buyerHome()].name}</b>. ${free?`Вільних будинків: ${free.toLocaleString("uk-UA")}.`:"<b>Тут уже все куплено — Скупник відпочиває.</b>"}</p>
    <div class="row"><button class="btn" data-close>Закрити</button></div>`);
   const $=id=>document.getElementById(id);
   const saveSet=()=>{ S.mode=(document.querySelector('[name=byMode]:checked')||{}).value||"b"; S.order=(document.querySelector('[name=byOrd]:checked')||{}).value||"asc";
-    S.s=$("byS").checked; S.d=$("byD").checked; S.c=$("byC").checked; S.cities=lic.filter(c=>$("byCt"+c)&&$("byCt"+c).checked); BUYER_CACHE=null; save(); renderPanel(); };
+    S.s=$("byS").checked; S.d=$("byD").checked; S.c=$("byC").checked; BUYER_CACHE=null; save(); renderPanel(); };
   document.querySelectorAll("#mCard input").forEach(i=>i.onchange=saveSet);
-  $("byBuy").onclick=()=>{ const w2=WAL(); if(w2.uah<BUYER_PRICE) return toast("Не вистачає коштів у гаманці","bad");
+  $("byBuy").onclick=()=>{ if(!buyerFree()) return toast("У вашому місті вже все куплено — Скупнику нема що купувати","bad"); const w2=WAL(); if(w2.uah<BUYER_PRICE) return toast("Не вистачає коштів у гаманці","bad");
     w2.uah-=BUYER_PRICE; (w2.log=w2.log||[]).push({t:Date.now(),what:"🤖 Скупник "+BUYER_DAYS+" днів",uah:-BUYER_PRICE}); walSave(w2);
     S.until=Math.max(S.until||0,G.day)+BUYER_DAYS; S.on=true; saveSet(); toast("🤖 Скупник працює до дня "+S.until,"gold"); buyerDialog(); };
   if($("byOn")) $("byOn").onclick=()=>{ S.on=!S.on; save(); renderPanel(); buyerDialog(); };
