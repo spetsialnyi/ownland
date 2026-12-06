@@ -1956,8 +1956,11 @@ function buyerList(S){
   BUYER_CACHE={key,day:G.day,L,pos:0};
   return BUYER_CACHE;
 }
+let BUYER_LAST=0;
 function buyerRun(){
   const S=G&&G.buyer; if(!S||!S.on||!(S.until>G.day)) return;
+  // 06.12: не частіше ніж раз на 12 реальних секунд — у тесті година гри < 1 с, і перемальовування карти після кожної закупівлі вантажило телефон
+  const nowT=performance.now(); if(nowT-BUYER_LAST<12000) return; BUYER_LAST=nowT;
   const Lo=G.loans&&G.loans.p; const reserve=Lo?((Lo.left>0?Lo.daily:0)+(Lo.overdue||0)):0;   // за наявності кредиту лишаємо суму на завтрашній платіж
   if(G.money.p-reserve<1) return;
   const C=buyerList(S), L=C.L; if(!L.length) return;
@@ -1969,16 +1972,16 @@ function buyerRun(){
     if(o.kind==="b"){ G.money.p-=c; setOwner(o,"p"); o.shield=0; G.stats.bought++; G.dayLog.buys.push({dist:o.dist,special:o.special,type:o.type}); try{ questOnBuy({dist:o.dist,special:o.special,type:o.type}); }catch(e){} n++; sum+=c; return 1; }
     if(buy("p",o)){ n++; sum+=c; return 1; } return 0; };
   if(S.order!=="desc"){
-    for(let i=C.pos;i<L.length;i++){ if(L[i][1]>(G.money.p-reserve)*1.2) break; const r=tryBuy(L[i][0]); if(r<0&&L[i][1]>G.money.p-reserve) break; if(G.money.p-reserve<1) break; }
+    for(let i=C.pos;i<L.length;i++){ if(n>=1500) break; if(L[i][1]>(G.money.p-reserve)*1.2) break; const r=tryBuy(L[i][0]); if(r<0&&L[i][1]>G.money.p-reserve) break; if(G.money.p-reserve<1) break; }
   } else {
     // найдорожчий, на який вистачає: двійковий пошук по ціні, далі вниз
-    for(let guard=0;guard<100000;guard++){ const m=G.money.p-reserve; if(m<1) break;
+    for(let guard=0;guard<1500;guard++){ const m=G.money.p-reserve; if(m<1) break;
       let lo=C.pos, hi=L.length-1, k=-1; while(lo<=hi){ const mid=(lo+hi)>>1; if(L[mid][1]<=m){ k=mid; lo=mid+1; } else hi=mid-1; }
       let bought=false; for(let i=k;i>=C.pos&&i>k-400;i--){ if(tryBuy(L[i][0])===1){ bought=true; break; } }
       if(!bought) break; }
   }
   if(n){ S.tot.n+=n; S.tot.sum+=sum; if(S.today.day!==G.day) S.today={day:G.day,n:0,sum:0}; S.today.n+=n; S.today.sum+=sum;
-    afterChange(); if(n>1) toast("🤖 Скупник купив "+n+" об'єкт(ів) на "+money$(sum)); }
+    iconsDirty=true; lastInc=computeIncome(); refresh(); requestDraw(); updCityBtn(); setTimeout(chapterCheck,0); }
 }
 let buyerKey=-1;
 (function(){ const _ch=creditHours; creditHours=function(upTo){ const r=_ch.apply(this,arguments);
