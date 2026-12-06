@@ -2200,7 +2200,7 @@ async function load(d){
   pvRebuild(); dirty=true; return true;
 }
 function resetWorld(){ ALLOBJ().forEach(o=>{ setOwner(o,null); o.tk=0; o.bt=0; o.rl=0; o.shield=0; }); pvRebuild(); }
-async function newGame(m,startCity){
+async function newGame(m,startCity){ if(!gateOk()) return gateDialog();
   const plan=planStart(m,startCity);
   await ensureCities([plan.pc,...plan.bc]);
   resetWorld(); G=freshState(plan); curCity=G.startCity; G.dailyDate=todayStr(); G.loginDays=1; dayProgress=0; hourDone=0; selected=null; renderPanel();
@@ -2506,7 +2506,7 @@ const modeHtml=()=>`<div class="botSetup">
   <div id="botList">${botListHtml()}</div>
   <div class="hint" id="botSum">${botsSummary(chosenBots.map(m=>({mode:m})))}</div>
   <div class="hint">${Object.values(MODES).map(v=>`<b>${v.name}</b> — ${v.desc}`).join("<br>")}<br>Боти починають у містах вашого регіону (кожен з дозволом лише там) і згодом купують дозволи в інших містах і регіонах.</div></div>`;
-function newGameDialog(first,keepBots){
+function newGameDialog(first,keepBots){ if(!gateOk()) return gateDialog();
   if(!keepBots) chosenBots=(G&&G.bots&&G.bots.length)?G.bots.map(b=>b.mode):["neutral","neutral","neutral"];
   modal(`<h2>${first?"🏘️ Ласкаво просимо в OWNLAND":"🔄 Нова гра"}</h2>
    ${first?`<p>Купуйте будинки реальних міст України — усіх обласних центрів, Сімферополя й Севастополя (${CT.length} міст), ${(UA.nAll/1e6).toFixed(1).replace(".",",")} млн будівель: вулиці, мікрорайони, цілі міста, регіони (Захід, Центр, Схід, Південь) і всю Україну. Отримуйте щоденний дохід і змагайтесь з ботами — від 1 до 20, кожен зі своїм характером.</p>`:"<p>Поточний прогрес буде втрачено.</p>"}
@@ -3064,6 +3064,23 @@ async function startForUser(){
 setInterval(()=>{ if(document.visibilityState==="visible") checkLock(); },20000);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkLock(); });
 window.addEventListener("focus",()=>checkLock());
+
+
+let AUTH_GATE=false;
+function closeModal(force){ if(AUTH_GATE&&!force) return; document.getElementById("modal").classList.remove("show"); }
+function gateOk(){ return !!(ME&&ME.allowed&&ME.name); }
+function gateDialog(){ if(!ME) return loginDialog(); if(ME.allowed&&!ME.name) return nameDialog(()=>startForUser()); return loginDialog("Немає доступу до закритого тесту"); }
+(function(){
+  const _ld=loginDialog; loginDialog=function(){ AUTH_GATE=true; return _ld.apply(this,arguments); };
+  const _nd=nameDialog; nameDialog=function(next,err){ if(!ME||!ME.name) AUTH_GATE=true; return _nd.call(this,()=>{ AUTH_GATE=false; closeModal(true); if(next) next(); },err); };
+  const _al=afterLogin; afterLogin=async function(u){ AUTH_GATE=true; const r=await _al.call(this,u); if(ME&&!ME.allowed) AUTH_GATE=true; return r; };
+  const _sf=startForUser; startForUser=async function(){ AUTH_GATE=false; return _sf.apply(this,arguments); };
+  const _lk=lockHere; lockHere=function(){ const r=_lk.apply(this,arguments); AUTH_GATE=true; return r; };
+  const _ob=onlineBoot; onlineBoot=async function(){ if(!window.supabase){ if(G){ G=null; resetWorld(); wholeMap(); } AUTH_GATE=true;
+      modal(`<h2>⚠️ Немає зв'язку з сервером</h2><p>Не вдалося завантажити вхід у гру. Перевірте інтернет і оновіть сторінку.</p><div class="row"><button class="btn on" onclick="location.reload()">Оновити</button></div>`); return; }
+    return _ob.apply(this,arguments); };
+  const _sd=shopDialog; shopDialog=function(){ if(!gateOk()) return gateDialog(); return _sd.apply(this,arguments); };
+})();
 
 /* ======================= СТАРТ ======================= */
 (async()=>{
