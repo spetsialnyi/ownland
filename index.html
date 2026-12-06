@@ -3023,7 +3023,8 @@ async function startForUser(){
   if(got&&got.m.ts>localTs+2000){
     if(got.m.wal){ try{ localStorage.setItem(WAL_KEY,got.m.wal); }catch(e){} paintWallet(); applyCos(); }
     closeModal();
-    if(await load(got.d)){ curCity=G.startCity??0; selected=null; renderPanel(); lastInc=computeIncome(); refresh(); await home(); store(SAVE_KEY,JSON.stringify(got.d)); CLOUD.lastTs=got.m.ts;
+    if(SAFE_MODE) safeFix(got.d);
+    if(await load(got.d)){ if(SAFE_MODE){ try{ history.replaceState(null,'',location.pathname); }catch(e){} toast('🛟 Безпечний запуск: Скупник на паузі','gold'); } curCity=G.startCity??0; selected=null; renderPanel(); lastInc=computeIncome(); refresh(); await home(); store(SAVE_KEY,JSON.stringify(got.d)); CLOUD.lastTs=got.m.ts;
       toast("☁️ Прогрес завантажено: день "+G.day+", "+money$(G.money.p),"gold"); cloudStatus("☁️","Прогрес завантажено з сервера (день "+G.day+")"); return; }
   }
   if(!G){ newGameDialog(true); cloudStatus("☁️","Збереження на сервері увімкнено"); return; }
@@ -3149,7 +3150,8 @@ async function startForUser(){
   if(got&&got.m.ts>localTs+2000){
     if(got.m.wal){ try{ localStorage.setItem(WAL_KEY,got.m.wal); }catch(e){} paintWallet(); applyCos(); }
     closeModal();
-    if(await load(got.d)){ curCity=G.startCity??0; selected=null; renderPanel(); lastInc=computeIncome(); refresh(); await home(); store(SAVE_KEY,JSON.stringify(got.d)); CLOUD.lastTs=got.m.ts;
+    if(SAFE_MODE) safeFix(got.d);
+    if(await load(got.d)){ if(SAFE_MODE){ try{ history.replaceState(null,'',location.pathname); }catch(e){} toast('🛟 Безпечний запуск: Скупник на паузі','gold'); } curCity=G.startCity??0; selected=null; renderPanel(); lastInc=computeIncome(); refresh(); await home(); store(SAVE_KEY,JSON.stringify(got.d)); CLOUD.lastTs=got.m.ts;
       toast("☁️ Прогрес завантажено: день "+G.day+", "+money$(G.money.p),"gold"); }
   }
   if(!G){ newGameDialog(true); cloudStatus("☁️","Збереження на сервері увімкнено"); }
@@ -3177,6 +3179,14 @@ function gateDialog(){ if(!ME) return loginDialog(); if(ME.allowed&&!ME.name) re
     return _ob.apply(this,arguments); };
   const _sd=shopDialog; shopDialog=function(){ if(!gateOk()) return gateDialog(); return _sd.apply(this,arguments); };
 })();
+
+
+const SAFE_MODE=/[?&]safe=1/.test(location.search);
+if(SAFE_MODE){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+function safeFix(d){ try{ const g=d&&d.G; if(!g) return d; if(g.buyer) g.buyer.on=false;
+    const kc=CT.findIndex(c=>c.name==="Київ"); const used=d.bc&&d.bc.c&&(d.bc.c[kc]!=null);
+    if(!used&&g.lic&&g.lic.p) g.lic.p=g.lic.p.filter(c=>c!==kc);
+    if(g.buyer&&g.buyer.cities) g.buyer.cities=g.buyer.cities.filter(c=>c!==kc); }catch(e){} return d; }
 
 /* ======================= СТАРТ ======================= */
 (async()=>{
