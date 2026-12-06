@@ -1042,7 +1042,7 @@ function cityNameOf(o){ const c=objCity(o); return c!=null?CT[c].name:(o.kind===
 function inViewCity(o){ const c=objCity(o); return c==null||c===curCity; }
 function sell(o){
   if(o.owner!=="p") return;
-  if(o.paid>G.day){ toast("💳 Оплачений статус не можна продати — він діє до дня "+o.paid,"bad"); return; }
+  if(o.paid>0){ toast("💳 Оплачений статус не можна продати — він діє до дня "+o.paid,"bad"); return; }
   const v=curPrice(o)*RESALE; G.money.p+=v; setOwner(o,null); o.tk=0; o.bt=0; o.shield=0;
   toast("Продано: "+objTitle(o)+" за "+money$(v)); sfx("sell"); fxAt(o,"#4285f4","+"+money$(v)); afterChange();
 }
@@ -1506,7 +1506,7 @@ function payLoans(){
 function loanDebt(l){ return (l.overdue||0)+l.daily*l.left; }
 function loanDefault(k){   // однаково для гравця й ботів: банк продає майно по 60% ціни, від найдорожчого, поки не покриє борг
   const l=G.loans[k], debt=loanDebt(l);
-  const objs=ALLOBJ().filter(o=>o.owner===k&&!(o.paid>G.day)).sort((a,c)=>curPrice(c)-curPrice(a)); let got=0,n=0;
+  const objs=ALLOBJ().filter(o=>o.owner===k&&!(o.paid>0)).sort((a,c)=>curPrice(c)-curPrice(a)); let got=0,n=0;
   for(const o of objs){ if(G.money[k]+got>=debt) break; got+=curPrice(o)*RESALE; setOwner(o,null); o.tk=0; o.bt=0; o.shield=0; if(o.kind==="b") o.rl=0; n++; }   // забране банком — без апгрейдів, знову за початковою ціною
   const short=Math.max(0,debt-G.money[k]-got); G.money[k]=Math.max(MIN_AFTER_DEFAULT,G.money[k]+got-debt); G.loans[k]=null;   // мінімум $10 — щоб почати знову
   if(!LIST.some(b=>b.owner===k)){   // нічого не лишилось — гарантуємо гроші хоча б на найдешевший вільний будинок у своїх містах
@@ -1926,7 +1926,7 @@ function paidBuy(o){ const pr=PAID_PRICE[o.kind]; if(!pr) return; const w=WAL();
   setOwner(o,"p"); o.shield=G.day+PAID_DAYS; o.paid=G.day+PAID_DAYS; G.paidList=G.paidList||[]; G.paidList.push([o.kind,o.id]);
   sfx("territory"); fxAt(o,"#f4b400","👑 "+objTitle(o)); confetti(150);
   toast("💳 "+objTitle(o)+" ваш на "+PAID_DAYS+" днів (до дня "+o.paid+") — оплачено "+pr+" ₴","gold"); newsLog("💳 Статус: "+objTitle(o)+" до дня "+o.paid); afterChange(); }
-function paidVal(k){ if(!G||!G.paidList) return 0; let v=0; for(const [kd,id] of G.paidList){ const o=objBy(kd,id); if(o&&o.owner===k&&o.paid>G.day) v+=curPrice(o); } return v; }
+function paidVal(k){ if(!G||!G.paidList) return 0; let v=0; for(const [kd,id] of G.paidList){ const o=objBy(kd,id); if(o&&o.owner===k&&o.paid>0) v+=curPrice(o); } return v; }
 function paidExpire(){ if(!G||!G.paidList||!G.paidList.length) return;
   G.paidList=G.paidList.filter(([k,id])=>{ const o=objBy(k,id); if(!o||!o.paid) return false; if(G.day<o.paid) return true;
     if(o.owner==="p"){ setOwner(o,null); toast("⏳ Статус «"+objTitle(o)+"» завершився — територія знову нічия","bad"); newsLog("⏳ Статус «"+objTitle(o)+"» завершився"); }
@@ -1934,7 +1934,7 @@ function paidExpire(){ if(!G||!G.paidList||!G.paidList.length) return;
 function actionHtml(o){ return paidHtml(o)+actionHtml0(o); }
 function actionHtml0(o){
   if(o.owner==="p"){
-    if(o.paid>G.day) return `<div class="row2"><button class="act sell" disabled>💳 Оплачений статус до дня ${o.paid} — продати не можна</button></div>`;
+    if(o.paid>0) return `<div class="row2"><button class="act sell" disabled>💳 Оплачений статус до дня ${o.paid} — продати не можна</button></div>`;
     let h=`<div class="row2"><button class="act sell" data-act="sell" data-k="${o.kind}" data-id="${o.id}">Продати ${money$(curPrice(o)*RESALE)}</button>`;
     if(maxLimit()) h+=o.shield>G.day?`<button class="act boost" disabled>🛡️ до дня ${o.shield}</button>`:`<button class="act boost" data-act="shield" data-k="${o.kind}" data-id="${o.id}">🛡️ Охорона ${money$(shieldCost(o))}</button>`;
     return h+"</div>";
