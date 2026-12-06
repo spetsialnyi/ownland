@@ -2005,6 +2005,7 @@ function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL();
   const c=document.querySelector("[data-close]"); if(c) c.onclick=closeModal; }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-buyer]"); if(b) buyerDialog(); });
 
+let OBJ_OPEN=false; document.addEventListener("toggle",e=>{ if(e.target&&e.target.id==="objDet") OBJ_OPEN=e.target.open; },true);
 function paidExpire(){ if(!G||!G.paidList||!G.paidList.length) return;
   G.paidList=G.paidList.filter(([k,id])=>{ const o=objBy(k,id); if(!o||!o.paid) return false; if(G.day<o.paid) return true;
     if(o.owner==="p"){ setOwner(o,null); toast("⏳ Статус «"+objTitle(o)+"» завершився — територія знову нічия","bad"); newsLog("⏳ Статус «"+objTitle(o)+"» завершився"); }
@@ -2748,8 +2749,8 @@ document.getElementById("bMine").onclick=()=>{
     </table></div>
     ${brk.length?`<div class="sec"><h3>🔧 Зламані будівлі (${brk.length})</h3><p class="hint">Не приносять дохід. Ремонт — кнопкою, або найміть бригаду нижче.</p><table>${brk.slice(0,100).map(b=>`<tr><td><a data-go="b:${b.id}">${objTitle(b)}${b.street>=0?" · "+ST[b.street].name:""}</a></td><td><button class="btn" data-repair="${b.id}">🔧 ${money$(repairCost(b))}</button></td></tr>`).join("")}</table></div>`:""}
     ${buyerHtml()}${mine.length||G.brigade.p&&Object.keys(G.brigade.p).length?brigadeHtml():""}
-    ${mine.length?`<h3>🏠 Об'єкти</h3><table><tr><th>Об'єкт</th><th>Дохід/день</th><th>Вартість</th></tr>
-    ${mine.slice(0,300).map(({o,inc})=>`<tr><td><a data-go="${o.kind}:${o.id}">${objTitle(o)}${o.kind==="b"&&o.street>=0?" · "+ST[o.street].name:""}</a>${o.rl?" "+"★".repeat(o.rl):""}${o.shield>G.day?" 🛡️":""}</td><td>${money$(inc)}</td><td>${money$(curPrice(o))}</td></tr>`).join("")}</table>`:"<p>Поки нічого немає. Клацніть на будинок на карті й купіть його!</p>"}
+    ${mine.length?`<details id="objDet"${OBJ_OPEN?" open":""}><summary style="cursor:pointer;font-weight:800;font-size:17px;margin:12px 0 6px">🏠 Об'єкти (${mine.length.toLocaleString("uk-UA")}) <span class="hint" style="font-weight:400">— натисніть, щоб розгорнути</span></summary><table><tr><th>Об'єкт</th><th>Дохід/день</th><th>Вартість</th></tr>
+    ${mine.slice(0,300).map(({o,inc})=>`<tr><td><a data-go="${o.kind}:${o.id}">${objTitle(o)}${o.kind==="b"&&o.street>=0?" · "+ST[o.street].name:""}</a>${o.rl?" "+"★".repeat(o.rl):""}${o.shield>G.day?" 🛡️":""}</td><td>${money$(inc)}</td><td>${money$(curPrice(o))}</td></tr>`).join("")}</table></details>`:"<p>Поки нічого немає. Клацніть на будинок на карті й купіть його!</p>"}
     <div class="row"><button class="btn" data-close>Закрити</button></div>`);
 };
 let statsCity=-1;
