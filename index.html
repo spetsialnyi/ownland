@@ -1927,6 +1927,84 @@ function paidBuy(o){ const pr=PAID_PRICE[o.kind]; if(!pr) return; const w=WAL();
   sfx("territory"); fxAt(o,"#f4b400","👑 "+objTitle(o)); confetti(150);
   toast("💳 "+objTitle(o)+" ваш на "+PAID_DAYS+" днів (до дня "+o.paid+") — оплачено "+pr+" ₴","gold"); newsLog("💳 Статус: "+objTitle(o)+" до дня "+o.paid); afterChange(); }
 function paidVal(k){ if(!G||!G.paidList) return 0; let v=0; for(const [kd,id] of G.paidList){ const o=objBy(kd,id); if(o&&o.owner===k&&o.paid>0) v+=curPrice(o); } return v; }
+
+/* ===== 🤖 Скупник (06.12, рішення власника): 199 ₴ / 30 днів, з 1 рівня.
+   Щогодини (ігрова година) купує на всі вільні гроші: лише нічиї об'єкти, не бере кредитів, не перекуповує, не знімає депозити.
+   Режими: звичайні будинки / спецбудівлі / все підряд; порядок: від найдешевшого / від найдорожчого;
+   галочки: + вулиці, + райони, + місто; міста — лише з дозволом на бізнес. */
+const BUYER_PRICE=199, BUYER_DAYS=30;
+function buyerS(){ if(!G) return null; if(!G.buyer) G.buyer={until:0,on:true,mode:"b",order:"asc",s:false,d:false,c:false,cities:[],tot:{n:0,sum:0},today:{day:0,n:0,sum:0}}; return G.buyer; }
+const buyerActive=()=>{ const S=G&&G.buyer; return !!(S&&S.until>G.day); };
+function buyerCities(S){ const lic=CT.map((_,i)=>i).filter(c=>hasLic("p",c)); const sel=(S.cities||[]).filter(c=>lic.includes(c)); return sel.length?sel:lic.includes(curCity)?[curCity]:lic.slice(0,1); }
+function buyerRun(){
+  const S=G&&G.buyer; if(!S||!S.on||!(S.until>G.day)) return;
+  const cand=[];
+  for(const c of buyerCities(S)){
+    for(const i of CT[c].blds){ const b=B[i]; if(!b||b.owner) continue; if(S.mode==="b"&&b.special) continue; if(S.mode==="sp"&&!b.special) continue; cand.push(b); }
+    if(S.s){ const so=CT[c].sOff; for(let i=0;i<CT[c].ns;i++){ const o=ST[so+i]; if(o&&!o.owner) cand.push(o); } }
+    if(S.d){ const d0=CT[c].dOff; for(let i=0;i<CT[c].nd;i++){ const o=DS[d0+i]; if(o&&!o.owner) cand.push(o); } }
+    if(S.c&&!CT[c].owner) cand.push(CT[c]);
+  }
+  if(!cand.length) return;
+  const pr=cand.map(o=>[o,costFor(o)]).filter(([o,c])=>c>0);
+  pr.sort((a,b)=>S.order==="desc"?b[1]-a[1]:a[1]-b[1]);
+  const L=G.loans&&G.loans.p; const reserve=L?((L.left>0?L.daily:0)+(L.overdue||0)):0;   // за наявності кредиту лишаємо суму на завтрашній платіж
+  let n=0,sum=0;
+  for(const [o,c0] of pr){
+    const m=G.money.p-reserve; if(m<1) break;
+    if(o.owner) continue; const c=costFor(o);
+    if(c>m){ if(S.order==="desc") continue; else break; }
+    if(canBuyKind("p",o)) continue;
+    if(o.kind==="b"){ G.money.p-=c; setOwner(o,"p"); o.shield=0; G.stats.bought++; G.dayLog.buys.push({dist:o.dist,special:o.special,type:o.type}); try{ questOnBuy({dist:o.dist,special:o.special,type:o.type}); }catch(e){} n++; sum+=c; }
+    else if(buy("p",o)){ n++; sum+=c; }
+  }
+  if(n){ S.tot.n+=n; S.tot.sum+=sum; if(S.today.day!==G.day) S.today={day:G.day,n:0,sum:0}; S.today.n+=n; S.today.sum+=sum;
+    afterChange(); if(n>1) toast("🤖 Скупник купив "+n+" об'єкт(ів) на "+money$(sum)); }
+}
+let buyerKey=-1;
+(function(){ const _ch=creditHours; creditHours=function(upTo){ const r=_ch.apply(this,arguments);
+  try{ if(G&&G.buyer&&G.buyer.on&&G.buyer.until>G.day){ const k=G.day*24+Math.floor(dayProgress*24); if(k!==buyerKey){ buyerKey=k; buyerRun(); } } }catch(e){ console.error(e); }
+  return r; }; })();
+// щоденний підсумок у новинах
+(function(){ const _pe=paidExpire; paidExpire=function(){ const r=_pe.apply(this,arguments);
+  const S=G&&G.buyer; if(S&&S.today&&S.today.n&&S.today.day===G.day-1){ newsLog("🤖 Скупник за день купив "+S.today.n+" об'єкт(ів) на "+money$(S.today.sum)); S.today={day:G.day,n:0,sum:0}; }
+  if(S&&S.until&&S.until===G.day){ newsLog("🤖 Термін Скупника закінчився — продовжити можна в «Майно» → «Скупник»"); }
+  return r; }; })();
+function buyerHtml(){ const S=G&&G.buyer, act=buyerActive();
+  return `<div class="sec"><h3>🤖 Скупник</h3>
+   ${act?`<p>Працює до <b>дня ${S.until}</b> · ${S.on?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · ${S.mode==="b"?"будинки":S.mode==="sp"?"спецбудівлі":"все підряд"}, ${S.order==="asc"?"від найдешевших":"від найдорожчих"}</p>
+     <p class="hint">Усього куплено: ${S.tot.n} на ${money$(S.tot.sum)}</p>`
+   :`<p class="hint">Щогодини перевіряє гроші й купує вільні будинки за вашими налаштуваннями (у тесті — поки гра відкрита; у спільному світі — і коли гра закрита). Не бере кредитів, не перекуповує, не знімає депозити. ${BUYER_PRICE} ₴ / ${BUYER_DAYS} днів.</p>`}
+   <div class="row"><button class="btn on" data-buyer="open">${act?"⚙️ Налаштування":"🤖 Підключити"}</button></div></div>`; }
+function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL();
+  const lic=CT.map((_,i)=>i).filter(c=>hasLic("p",c)), sel=buyerCities(S);
+  const rad=(name,val,cur,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="${name}" value="${val}" ${val===cur?"checked":""}> ${label}</label>`;
+  const chk=(id,on,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="${id}" ${on?"checked":""}> ${label}</label>`;
+  modal(`<h2>🤖 Скупник</h2>
+   ${act?`<p>Працює до <b>дня ${S.until}</b>. Сьогодні куплено: ${S.today&&S.today.day===G.day?S.today.n:0}, усього: ${S.tot.n} на ${money$(S.tot.sum)}.</p>`
+        :`<p>Щогодини перевіряє гроші й купує вільні об'єкти <b>на всі гроші</b>.<br><span class="hint">У тесті працює, поки гра відкрита; у спільному світі — і коли гра закрита.</span><br><span class="hint">Не бере кредитів, не перекуповує, не знімає депозити. Якщо є кредит — лишає гроші на завтрашній платіж.</span></p>`}
+   <div class="row"><button class="btn on" id="byBuy">${act?"Продовжити":"Підключити"} на ${BUYER_DAYS} днів — ${BUYER_PRICE} ₴</button>${act?`<button class="btn" id="byOn">${S.on?"⏸ Пауза":"▶️ Увімкнути"}</button>`:""}</div>
+   <p class="hint">У гаманці: ${uah(w.uah)} (тест: гривні не справжні)</p>
+   <h3>Що купувати</h3>
+   ${rad("byMode","b",S.mode,"🏠 Звичайні будинки")}${rad("byMode","sp",S.mode,"⭐ Спецбудівлі")}${rad("byMode","all",S.mode,"🔀 Все підряд (будинки й спецбудівлі)")}
+   <h3>Порядок</h3>
+   ${rad("byOrd","asc",S.order,"⬇️ Від найдешевшого")}${rad("byOrd","desc",S.order,"⬆️ Від найдорожчого, на який вистачає")}
+   <h3>Також купувати, коли вистачає грошей</h3>
+   ${chk("byS",S.s,"🛣️ Вулиці")}${chk("byD",S.d,"🏘️ Райони")}${chk("byC",S.c,"🏙️ Місто")}
+   <h3>Де працювати</h3><p class="hint">Лише міста, де є дозвіл на бізнес.</p>
+   <div style="max-height:150px;overflow:auto">${lic.map(c=>chk("byCt"+c,sel.includes(c),CT[c].name)).join("")}</div>
+   <div class="row"><button class="btn" data-close>Закрити</button></div>`);
+  const $=id=>document.getElementById(id);
+  const saveSet=()=>{ S.mode=(document.querySelector('[name=byMode]:checked')||{}).value||"b"; S.order=(document.querySelector('[name=byOrd]:checked')||{}).value||"asc";
+    S.s=$("byS").checked; S.d=$("byD").checked; S.c=$("byC").checked; S.cities=lic.filter(c=>$("byCt"+c)&&$("byCt"+c).checked); save(); renderPanel(); };
+  document.querySelectorAll("#mCard input").forEach(i=>i.onchange=saveSet);
+  $("byBuy").onclick=()=>{ const w2=WAL(); if(w2.uah<BUYER_PRICE) return toast("Не вистачає коштів у гаманці","bad");
+    w2.uah-=BUYER_PRICE; (w2.log=w2.log||[]).push({t:Date.now(),what:"🤖 Скупник "+BUYER_DAYS+" днів",uah:-BUYER_PRICE}); walSave(w2);
+    S.until=Math.max(S.until||0,G.day)+BUYER_DAYS; S.on=true; saveSet(); toast("🤖 Скупник працює до дня "+S.until,"gold"); buyerDialog(); };
+  if($("byOn")) $("byOn").onclick=()=>{ S.on=!S.on; save(); renderPanel(); buyerDialog(); };
+  const c=document.querySelector("[data-close]"); if(c) c.onclick=closeModal; }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-buyer]"); if(b) buyerDialog(); });
+
 function paidExpire(){ if(!G||!G.paidList||!G.paidList.length) return;
   G.paidList=G.paidList.filter(([k,id])=>{ const o=objBy(k,id); if(!o||!o.paid) return false; if(G.day<o.paid) return true;
     if(o.owner==="p"){ setOwner(o,null); toast("⏳ Статус «"+objTitle(o)+"» завершився — територія знову нічия","bad"); newsLog("⏳ Статус «"+objTitle(o)+"» завершився"); }
@@ -2669,7 +2747,7 @@ document.getElementById("bMine").onclick=()=>{
       ${ib.items.length?`<tr><td colspan="2" class="hint" style="padding-top:8px">Сьогодні додатково:</td></tr>`+ib.items.map(x=>ln(x.label,x.v,x.v>0?"good":"bad")).join("")+ln("Разом сьогодні",ib.real,"",true):""}
     </table></div>
     ${brk.length?`<div class="sec"><h3>🔧 Зламані будівлі (${brk.length})</h3><p class="hint">Не приносять дохід. Ремонт — кнопкою, або найміть бригаду нижче.</p><table>${brk.slice(0,100).map(b=>`<tr><td><a data-go="b:${b.id}">${objTitle(b)}${b.street>=0?" · "+ST[b.street].name:""}</a></td><td><button class="btn" data-repair="${b.id}">🔧 ${money$(repairCost(b))}</button></td></tr>`).join("")}</table></div>`:""}
-    ${mine.length||G.brigade.p&&Object.keys(G.brigade.p).length?brigadeHtml():""}
+    ${buyerHtml()}${mine.length||G.brigade.p&&Object.keys(G.brigade.p).length?brigadeHtml():""}
     ${mine.length?`<h3>🏠 Об'єкти</h3><table><tr><th>Об'єкт</th><th>Дохід/день</th><th>Вартість</th></tr>
     ${mine.slice(0,300).map(({o,inc})=>`<tr><td><a data-go="${o.kind}:${o.id}">${objTitle(o)}${o.kind==="b"&&o.street>=0?" · "+ST[o.street].name:""}</a>${o.rl?" "+"★".repeat(o.rl):""}${o.shield>G.day?" 🛡️":""}</td><td>${money$(inc)}</td><td>${money$(curPrice(o))}</td></tr>`).join("")}</table>`:"<p>Поки нічого немає. Клацніть на будинок на карті й купіть його!</p>"}
     <div class="row"><button class="btn" data-close>Закрити</button></div>`);
