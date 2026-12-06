@@ -1938,27 +1938,42 @@ const BUYER_PRICE=199, BUYER_DAYS=30;
 function buyerS(){ if(!G) return null; if(!G.buyer) G.buyer={until:0,on:true,mode:"b",order:"asc",s:false,d:false,c:false,cities:[],tot:{n:0,sum:0},today:{day:0,n:0,sum:0}}; return G.buyer; }
 const buyerActive=()=>{ const S=G&&G.buyer; return !!(S&&S.until>G.day); };
 function buyerCities(S){ const lic=CT.map((_,i)=>i).filter(c=>hasLic("p",c)); const sel=(S.cities||[]).filter(c=>lic.includes(c)); return sel.length?sel:lic.includes(curCity)?[curCity]:lic.slice(0,1); }
-function buyerRun(){
-  const S=G&&G.buyer; if(!S||!S.on||!(S.until>G.day)) return;
+let BUYER_CACHE=null;   // відсортований список кандидатів: перебудовуємо лише при зміні налаштувань/дозволів і раз на 7 днів (Київ — 230 тис. будинків)
+function buyerList(S){
+  const cities=buyerCities(S);
+  const key=[S.mode,S.order,S.s,S.d,S.c,cities.join(","),cities.map(c=>(CT[c].blds||[]).length).join(",")].join("|");
+  if(BUYER_CACHE&&BUYER_CACHE.key===key&&G.day-BUYER_CACHE.day<7) return BUYER_CACHE;
   const cand=[];
-  for(const c of buyerCities(S)){
+  for(const c of cities){
     for(const i of CT[c].blds){ const b=B[i]; if(!b||b.owner) continue; if(S.mode==="b"&&b.special) continue; if(S.mode==="sp"&&!b.special) continue; cand.push(b); }
     if(S.s){ const so=CT[c].sOff; for(let i=0;i<CT[c].ns;i++){ const o=ST[so+i]; if(o&&!o.owner) cand.push(o); } }
     if(S.d){ const d0=CT[c].dOff; for(let i=0;i<CT[c].nd;i++){ const o=DS[d0+i]; if(o&&!o.owner) cand.push(o); } }
     if(S.c&&!CT[c].owner) cand.push(CT[c]);
   }
-  if(!cand.length) return;
-  const pr=cand.map(o=>[o,costFor(o)]).filter(([o,c])=>c>0);
-  pr.sort((a,b)=>S.order==="desc"?b[1]-a[1]:a[1]-b[1]);
-  const L=G.loans&&G.loans.p; const reserve=L?((L.left>0?L.daily:0)+(L.overdue||0)):0;   // за наявності кредиту лишаємо суму на завтрашній платіж
+  const L=cand.map(o=>[o,costFor(o)]).filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]);   // завжди за зростанням ціни
+  BUYER_CACHE={key,day:G.day,L,pos:0};
+  return BUYER_CACHE;
+}
+function buyerRun(){
+  const S=G&&G.buyer; if(!S||!S.on||!(S.until>G.day)) return;
+  const Lo=G.loans&&G.loans.p; const reserve=Lo?((Lo.left>0?Lo.daily:0)+(Lo.overdue||0)):0;   // за наявності кредиту лишаємо суму на завтрашній платіж
+  if(G.money.p-reserve<1) return;
+  const C=buyerList(S), L=C.L; if(!L.length) return;
+  // пропускаємо вже куплені з початку списку (щоб наступного разу не перебирати їх знову)
+  while(C.pos<L.length&&L[C.pos][0].owner) C.pos++;
+  if(C.pos>=L.length||L[C.pos][1]>(G.money.p-reserve)*1.2) return;   // навіть найдешевше не по кишені — нічого не робимо
   let n=0,sum=0;
-  for(const [o,c0] of pr){
-    const m=G.money.p-reserve; if(m<1) break;
-    if(o.owner) continue; const c=costFor(o);
-    if(c>m){ if(S.order==="desc") continue; else break; }
-    if(canBuyKind("p",o)) continue;
-    if(o.kind==="b"){ G.money.p-=c; setOwner(o,"p"); o.shield=0; G.stats.bought++; G.dayLog.buys.push({dist:o.dist,special:o.special,type:o.type}); try{ questOnBuy({dist:o.dist,special:o.special,type:o.type}); }catch(e){} n++; sum+=c; }
-    else if(buy("p",o)){ n++; sum+=c; }
+  const tryBuy=(o)=>{ if(o.owner) return 0; const c=costFor(o), m=G.money.p-reserve; if(c>m) return -1; if(canBuyKind("p",o)) return 0;
+    if(o.kind==="b"){ G.money.p-=c; setOwner(o,"p"); o.shield=0; G.stats.bought++; G.dayLog.buys.push({dist:o.dist,special:o.special,type:o.type}); try{ questOnBuy({dist:o.dist,special:o.special,type:o.type}); }catch(e){} n++; sum+=c; return 1; }
+    if(buy("p",o)){ n++; sum+=c; return 1; } return 0; };
+  if(S.order!=="desc"){
+    for(let i=C.pos;i<L.length;i++){ if(L[i][1]>(G.money.p-reserve)*1.2) break; const r=tryBuy(L[i][0]); if(r<0&&L[i][1]>G.money.p-reserve) break; if(G.money.p-reserve<1) break; }
+  } else {
+    // найдорожчий, на який вистачає: двійковий пошук по ціні, далі вниз
+    for(let guard=0;guard<100000;guard++){ const m=G.money.p-reserve; if(m<1) break;
+      let lo=C.pos, hi=L.length-1, k=-1; while(lo<=hi){ const mid=(lo+hi)>>1; if(L[mid][1]<=m){ k=mid; lo=mid+1; } else hi=mid-1; }
+      let bought=false; for(let i=k;i>=C.pos&&i>k-400;i--){ if(tryBuy(L[i][0])===1){ bought=true; break; } }
+      if(!bought) break; }
   }
   if(n){ S.tot.n+=n; S.tot.sum+=sum; if(S.today.day!==G.day) S.today={day:G.day,n:0,sum:0}; S.today.n+=n; S.today.sum+=sum;
     afterChange(); if(n>1) toast("🤖 Скупник купив "+n+" об'єкт(ів) на "+money$(sum)); }
@@ -1998,7 +2013,7 @@ function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL();
    <div class="row"><button class="btn" data-close>Закрити</button></div>`);
   const $=id=>document.getElementById(id);
   const saveSet=()=>{ S.mode=(document.querySelector('[name=byMode]:checked')||{}).value||"b"; S.order=(document.querySelector('[name=byOrd]:checked')||{}).value||"asc";
-    S.s=$("byS").checked; S.d=$("byD").checked; S.c=$("byC").checked; S.cities=lic.filter(c=>$("byCt"+c)&&$("byCt"+c).checked); save(); renderPanel(); };
+    S.s=$("byS").checked; S.d=$("byD").checked; S.c=$("byC").checked; S.cities=lic.filter(c=>$("byCt"+c)&&$("byCt"+c).checked); BUYER_CACHE=null; save(); renderPanel(); };
   document.querySelectorAll("#mCard input").forEach(i=>i.onchange=saveSet);
   $("byBuy").onclick=()=>{ const w2=WAL(); if(w2.uah<BUYER_PRICE) return toast("Не вистачає коштів у гаманці","bad");
     w2.uah-=BUYER_PRICE; (w2.log=w2.log||[]).push({t:Date.now(),what:"🤖 Скупник "+BUYER_DAYS+" днів",uah:-BUYER_PRICE}); walSave(w2);
