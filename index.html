@@ -1023,6 +1023,7 @@ function buy(who,o){
   if(prev){ const share=takeoverShare(prev); G.money[prev]+=cost*share; o.tk++; if(who!=="p"&&prev==="p") o.bt++;
     if(who==="p" && o.lastStolenFromP) { G.stats.repelled++; o.lastStolenFromP=false; }
     if(prev==="p") o.lastStolenFromP=true; }
+  if(prev||o.kind!=="b") bhPush(o,prev,who,cost);
   setOwner(o,who); o.shield=0;
   if(who==="p"){
     G.stats.bought++; G.dayLog.buys.push(o.kind==="b"?{dist:o.dist,special:o.special,type:o.type}:{kind:o.kind});
@@ -1931,7 +1932,27 @@ function select(o){ const was=selected; selected=o; if(o&&typeof closeLegend==="
 const fmt=n=>{ n=+n; if(Math.abs(n)>=1000) return Math.round(n).toLocaleString("uk-UA"); return String(Math.round(n*10)/10); };
 const money$=n=>(n<0?"−$":"$")+fmt(Math.abs(n));
 const cash$=n=>(n<0?"−$":"$")+Math.abs(n).toLocaleString("uk-UA",{minimumFractionDigits:2,maximumFractionDigits:2});   // баланс: 2 знаки після коми
-const ownerHtml=o=>o?`<span class="owner"><span class="dot" style="background:${OWN[o].stroke}"></span>${o==="p"?decoName("Ви"):OWN[o].name}</span>`:`<span class="owner" style="color:#6b7785">Вільно</span>`;
+const ownerHtml=o=>o?`<a href="#" class="owner" data-prof="${o}" title="Профіль гравця" style="color:inherit;text-decoration:none;border-bottom:1px dashed #9aa5b4"><span class="dot" style="background:${OWN[o].stroke}"></span>${o==="p"?decoName("Ви"):OWN[o].name.replace(" (бот)","")}</a>`:`<span class="owner" style="color:#6b7785">Вільно</span>`;
+/* 09.12: 👤 профіль гравця — натисніть ім'я власника */
+function profDialog(k){ if(!G||!OWN[k]) return;
+  const me=k==="p", W=worthAll(), L=levelOf(k), inc=(lastInc&&lastInc[k])||0, nm=me?"Ви":OWN[k].name.replace(" (бот)","");
+  const cc=[]; for(const c of CT){ const n=(CITY_CNT[c.id]||{})[k]||0; if(n) cc.push([c,n]); } cc.sort((a,b)=>b[1]-a[1]);
+  const terr={s:0,d:0,c:0,r:0,u:0}; for(const o of OWNED_T) if(o.owner===k) terr[o.kind]=(terr[o.kind]||0)+1;
+  const lic=(G.lic&&G.lic[k]||[]).map(c=>CT[c]&&CT[c].name).filter(Boolean);
+  let took=0,lost=0; if(!me&&G.bh) for(const key in G.bh) for(const e of G.bh[key]){ if(e[1]==="p"&&e[2]===k) took++; if(e[1]===k&&e[2]==="p") lost++; }
+  const rank=ALL.slice().sort((a,b)=>(W[b]||0)-(W[a]||0)).indexOf(k)+1;
+  const row=(a,b)=>`<tr><td style="padding:4px 8px 4px 0;color:#6b7785">${a}</td><td style="padding:4px 0;font-weight:700">${b}</td></tr>`;
+  modal(`<h2><span class="dot" style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${OWN[k].stroke};margin-right:8px"></span>${esc2(nm)}</h2>
+   <p style="font-size:17px">${L.n} · <b>${L.name}</b> · місце в рейтингу: <b>${rank}</b> з ${ALL.length}</p>
+   <table style="width:100%;border-collapse:collapse">${row("Статки",money$(W[k]||0))}${row("Дохід / день",money$(inc))}${row("Будівель",(OWN_CNT[k]||0).toLocaleString("uk-UA"))}
+   ${row("Вулиць · районів · міст",`${terr.s} · ${terr.d} · ${terr.c}`)}${terr.r||terr.u?row("Регіонів · Україна",`${terr.r} · ${terr.u?"👑":"—"}`):""}
+   ${row("Дозволи на бізнес",lic.length?lic.join(", "):"—")}
+   ${cc.length?row("Найбільше майна",cc.slice(0,3).map(([c,n])=>`${c.name} (${n.toLocaleString("uk-UA")})`).join(", ")):""}
+   ${!me?row("⚔️ Перекупив у вас",took):""}${!me?row("🏆 Ви перекупили в нього",lost):""}</table>
+   <div class="row"><button class="btn on" data-close>Закрити</button></div>`);
+  const c=document.querySelector("#mCard [data-close]"); if(c) c.onclick=()=>closeModal(); }
+document.addEventListener("click",e=>{ const a=e.target.closest("[data-prof]"); if(a){ e.preventDefault(); e.stopPropagation(); profDialog(a.dataset.prof); } },true);
+
 const PAID_PRICE={d:499,c:999,u:1999}, PAID_DAYS=10;
 function paidHtml(o){ const pr=PAID_PRICE[o.kind]; if(!pr||!G) return "";
   if(o.paid>G.day&&o.owner==="p") return `<div class="paidBox">💳 Статус оплачено: захист до дня ${o.paid}, потім територія стане нічиєю.</div>`;
@@ -2067,7 +2088,7 @@ function actionHtml0(o){
 function protectHtml(o){
   if(o.owner!=="p"||!maxLimit()) return "";
   const left=maxLimit()-o.bt;
-  return left>0?`<div class="hint">Боти можуть перекупити цей об'єкт ще ${left} раз(и).</div>`:`<div class="hint good">🛡️ Назавжди захищено: ліміт перекупів ботів вичерпано.</div>`;
+  return left>0?`<div class="hint">Суперники можуть перекупити цей об'єкт ще ${left} раз(и).</div>`:`<div class="hint good">🛡️ Назавжди захищено: ліміт перекупів вичерпано.</div>`;
 }
 const kvs=rows=>rows.map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join("");
 function ownedOn(ids){ let n=0; for(const i of ids) if(B[i].owner) n++; return n; }
@@ -2155,6 +2176,18 @@ function compactPanel(body){
 let grpOpen=new Set();
 function grp(key,title,html){ if(!html||!html.replace(/<[^>]*>|\s/g,"")) return ""; return `<details class="grp" data-g="${key}" ${grpOpen.has(key)?"open":""}><summary>${title}</summary><div class="gbody">${html}</div></details>`; }
 document.getElementById("pBody").addEventListener("toggle",e=>{ const d=e.target; if(!d.classList||!d.classList.contains("grp")||!d.isConnected) return; if(d.open) grpOpen.add(d.dataset.g); else grpOpen.delete(d.dataset.g); },true);
+
+/* 09.12: 📜 історія об'єкта — хто, коли й за скільки забирав (перекупи й територіальні купівлі; звичайні перші покупки будинків не пишемо, щоб не роздувати збереження) */
+function bhKey(o){ return o.kind+":"+o.id; }
+function bhPush(o,from,to,price){ if(!G) return; const H=G.bh||(G.bh={}), k=bhKey(o); const L=H[k]||(H[k]=[]);
+  L.push([G.day,from||"",to||"",Math.round(price)]); if(L.length>8) L.splice(0,L.length-8);
+  const ks=Object.keys(H); if(ks.length>4000) delete H[ks[0]]; }
+function bhName(k){ return k?(OWN[k]?OWN[k].name.replace(" (бот)",""):k):"—"; }
+function histHtml(o){ const L=G&&G.bh&&G.bh[bhKey(o)]; if(!L||!L.length) return (o.tk?`<div class="hint">📜 Перекуповували ${o.tk} раз(и)</div>`:"");
+  const rec=Math.max(...L.map(e=>e[3]));
+  const rows=L.slice().reverse().map(e=>`<tr><td style="padding:2px 6px 2px 0;white-space:nowrap">день ${e[0]}</td><td style="padding:2px 6px">${e[1]?esc2(bhName(e[1]))+" → ":""}<b>${esc2(bhName(e[2]))}</b></td><td style="padding:2px 0;text-align:right;white-space:nowrap">${money$(e[3])}</td></tr>`).join("");
+  return grp("hist-"+o.kind,"📜 Історія"+(o.tk?` · перекупів: ${o.tk}`:""),`<div class="hint">Рекордна ціна: <b>${money$(rec)}</b></div><table style="width:100%;font-size:13px;border-collapse:collapse">${rows}</table>`); }
+function esc2(t){ return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function renderPanel(){
   const p=document.getElementById("panel");
   if(!selected||!G){ p.classList.remove("show"); return; }
@@ -2179,7 +2212,7 @@ function renderPanel(){
     rows.push(["Окупність",net>0?Math.ceil(costFor(b)/net)+" днів":"—"]);
     let reno="";
     if(b.owner==="p"&&b.rl<RENO_MAX){ const c=renoCost(b); reno=countOwned("p")>=RENO_MIN_OWNED?`<button class="act boost" data-act="reno" data-id="${b.id}" ${G.money.p<c||b.broken?"disabled":""}>⬆️ Апгрейд ${b.rl+1} (+20% доходу) — ${money$(c)}</button>`:`<button class="act boost" disabled>🔒 Апгрейди — коли матимете ${RENO_MIN_OWNED}+ будівель</button>`; }
-    h+=`<div class="sec" data-k="b" data-sum="${sumLine(b)}"><h3>${t.icon} ${b.name||t.name}</h3><div class="sub">${st?st.name:"без вулиці"}${b.hn?", "+b.hn:""}${b.sub?" · "+b.sub:""}${b.name?" · "+t.name:""}</div>${effectTags(b)}${brokenHtml}${kvs(rows)}${actionHtml(b)}${reno}${protectHtml(b)}
+    h+=`<div class="sec" data-k="b" data-sum="${sumLine(b)}"><h3>${t.icon} ${b.name||t.name}</h3><div class="sub">${st?st.name:"без вулиці"}${b.hn?", "+b.hn:""}${b.sub?" · "+b.sub:""}${b.name?" · "+t.name:""}</div>${effectTags(b)}${brokenHtml}${kvs(rows)}${histHtml(b)}${actionHtml(b)}${reno}${protectHtml(b)}
       ${b.special?'<div class="hint">Купуйте будинки в пунктирному колі — дохід зростатиме.</div>':""}</div>`;
   }
   if(st){
@@ -2188,18 +2221,18 @@ function renderPanel(){
     const myOn=st.blds.filter(i=>B[i].owner==="p").length;
     h+=`<div class="sec" data-k="s" data-sum="${sumLine(st)}"><h3>🛣️ ${st.name}</h3>${monoHtml(st)}
       ${kvs([["Власник",ownerHtml(st.owner)],["Будівель (куплено / ваших)",st.blds.length+" ("+ownedOn(st.blds)+" / "+myOn+")"],["Дохід вулиці",money$(objIncome(st))+" / день"],["Ціна",money$(costFor(st))]])}
-      ${actionHtml(st)}${protectHtml(st)}${skupkaHtml(st)}
+      ${actionHtml(st)}${histHtml(st)}${protectHtml(st)}${skupkaHtml(st)}
       ${grp("s-bulk","🛒 Купити вільні гуртом",free.length?(bulkLock?`<button class="act bulk" disabled>🔒 Гуртова купівля — ${lvFrom(LV.bulk)}</button>`:`<button class="act bulk" data-act="bulk" data-id="${st.id}" ${can<1?"disabled":""}>Купити вільні гуртом (+${Math.round(bulkMarkup()*100)}%): ${can} з ${free.length} (${money$(sum)})</button>`):"")}${grp("s-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(st))}${grp("s-may","🏛️ Влада міста",streetMayorHtml(st))}
       ${myOn&&pLv()<LV.ads?`<button class="act boost" disabled>🔒 Реклама — ${lvFrom(LV.ads)}</button>`:""}${myOn&&pLv()>=LV.ads?`<button class="act boost" data-act="ad" data-id="${st.id}">📣 Реклама на ${AD_DAYS} днів: ≈ +${money$(adGain(st))} за ${money$(adCost(st))}</button>`:""}
       <div class="hint">Власник вулиці отримує ${STREET_SHARE*100}% доходу всіх куплених будівель на ній. Монополія: вулиця ваша + понад 50% її будинків ваші → ваші будинки тут +25%. Частка вулиці рахується від доходу будинків разом з бонусами.</div></div>`;
   }
   if(ds){
     h+=`<div class="sec" data-k="d" data-sum="${sumLine(ds)}"><h3>🗺️ ${ds.name}</h3>${monoHtml(ds)}${kvs([["Власник",ownerHtml(ds.owner)],["Будівель (куплено)",ds.blds.length+" ("+ownedOn(ds.blds)+")"],["Дохід району",money$(objIncome(ds))+" / день"],["Ціна",money$(costFor(ds))]])}
-      ${actionHtml(ds)}${protectHtml(ds)}${grp("d-bulk","🛒 Викупити вільне в районі",bulkHtml(ds))}${grp("d-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(ds))}<div class="hint">${DIST_SHARE*100}% доходу всіх куплених будівель району${ds.village?" (усі навколишні села міста)":""}. Монополія: район ваш + понад 50% будинків району стоять на вулицях, де у вас монополія → ще +25% вашим будинкам на ваших монопольних вулицях цього району.</div><a class="mini" href="#" data-show="${ds.id}">📍 Показати район на карті</a></div>`;
+      ${actionHtml(ds)}${histHtml(ds)}${protectHtml(ds)}${grp("d-bulk","🛒 Викупити вільне в районі",bulkHtml(ds))}${grp("d-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(ds))}<div class="hint">${DIST_SHARE*100}% доходу всіх куплених будівель району${ds.village?" (усі навколишні села міста)":""}. Монополія: район ваш + понад 50% будинків району стоять на вулицях, де у вас монополія → ще +25% вашим будинкам на ваших монопольних вулицях цього району.</div><a class="mini" href="#" data-show="${ds.id}">📍 Показати район на карті</a></div>`;
   }
   const cityObj=CT[b?b.city:st?st.city:ds?ds.city:curCity];
   h+=`<div class="sec" data-k="c" data-sum="${sumLine(cityObj)}"><h3>🏙️ ${cityObj.name} і околиці</h3><div class="sub">${cityObj.oblast} область</div>${monoHtml(cityObj)}${kvs([["Власник",ownerHtml(cityObj.owner)],["Будівель (куплено)",cityObj.blds.length.toLocaleString("uk-UA")+" ("+ownedOn(cityObj.blds).toLocaleString("uk-UA")+")"],["Дохід міста",money$(objIncome(cityObj))+" / день"],["Ціна",money$(costFor(cityObj))]])}
-    ${hasLic("p",cityObj.id)?actionHtml(cityObj):licHtml(cityObj)}${protectHtml(cityObj)}${grp("c-may","🏛️ Влада міста"+(cityObj.owner==="p"&&mayorState(cityObj.id).rentUntil>=G.day?" · рента діє":""),mayorHtml(cityObj)+decreeHtml(cityObj))}${grp("c-bulk","🛒 Викупити вільне в місті",districtBulkHtml(cityObj)+bulkHtml(cityObj))}${grp("c-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(cityObj))}<div class="hint">${CITY_SHARE*100}% доходу всіх куплених будівель міста й околиць. Монополія: місто ваше + понад 50% будинків міста в районах, де у вас монополія → ще +25% вашим будинкам, які вже мають бонус району.</div></div>`;
+    ${hasLic("p",cityObj.id)?actionHtml(cityObj):licHtml(cityObj)}${histHtml(cityObj)}${protectHtml(cityObj)}${grp("c-may","🏛️ Влада міста"+(cityObj.owner==="p"&&mayorState(cityObj.id).rentUntil>=G.day?" · рента діє":""),mayorHtml(cityObj)+decreeHtml(cityObj))}${grp("c-bulk","🛒 Викупити вільне в місті",districtBulkHtml(cityObj)+bulkHtml(cityObj))}${grp("c-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(cityObj))}<div class="hint">${CITY_SHARE*100}% доходу всіх куплених будівель міста й околиць. Монополія: місто ваше + понад 50% будинків міста в районах, де у вас монополія → ще +25% вашим будинкам, які вже мають бонус району.</div></div>`;
   if(cityObj.crimea){ const sh=crimeaShare("p"), ok=crimeaOk("p");
     h=h.replace(/(<div class="sec" data-k="c"[^>]*>)/,`$1`);
     h+=`<div class="sec crimeaSec"><div class="${ok?"good":""}" style="font-size:13px">🌻 <b>Статус «Господар Криму»</b>: ${ok?"✓ ваш! Крим — це Україна 🇺🇦":`у вас ${(sh*100).toFixed(1)}% будинків Сімферополя й Севастополя разом — потрібно понад 50% (або обидва міста)`}</div></div>`; }
@@ -2618,7 +2651,7 @@ document.getElementById("modal").addEventListener("click",e=>{
   const bg=e.target.closest("[data-brigade]"); if(bg){ const [c,on]=bg.dataset.brigade.split(":"); setBrigade(+c,on==="1"); document.getElementById("bMine").click(); return; }
 });
 document.getElementById("modal").addEventListener("change",e=>{ const s=e.target.closest("[data-bi]"); if(s){ chosenBots[+s.dataset.bi]=s.value; refreshBotSetup(); } });
-const modeHtml=()=>`<div class="botSetup">
+const modeHtml_old=()=>`<div class="botSetup">
   <div class="botTop"><span>Кількість ботів:</span><button class="btn" data-bn="-1">−</button><b id="botN">${chosenBots.length}</b><button class="btn" data-bn="1">+</button><span class="hint">від 1 до ${MAX_BOTS}</span></div>
   <div class="botTop"><span>Усім:</span>${Object.entries(MODES).map(([k,v])=>`<button class="btn" data-ball="${k}">${v.name}</button>`).join("")}<button class="btn" data-brand>🎲 Випадково</button></div>
   <div id="botList">${botListHtml()}</div>
@@ -2627,12 +2660,12 @@ const modeHtml=()=>`<div class="botSetup">
 function newGameDialog(first,keepBots){ if(!gateOk()) return gateDialog();
   if(!keepBots) chosenBots=(G&&G.bots&&G.bots.length)?G.bots.map(b=>b.mode):["neutral","neutral","neutral"];
   modal(`<h2>${first?"🏘️ Ласкаво просимо в OWNLAND":"🔄 Нова гра"}</h2>
-   ${first?`<p>Купуйте будинки реальних міст України — усіх обласних центрів, Сімферополя й Севастополя (${CT.length} міст), ${(UA.nAll/1e6).toFixed(1).replace(".",",")} млн будівель: вулиці, мікрорайони, цілі міста, регіони (Захід, Центр, Схід, Південь) і всю Україну. Отримуйте щоденний дохід і змагайтесь з ботами — від 1 до 20, кожен зі своїм характером.</p>`:"<p>Поточний прогрес буде втрачено.</p>"}
+   ${first?`<p>Купуйте будинки реальних міст України — усіх обласних центрів, Сімферополя й Севастополя (${CT.length} міст), ${(UA.nAll/1e6).toFixed(1).replace(".",",")} млн будівель: вулиці, мікрорайони, цілі міста, регіони (Захід, Центр, Схід, Південь) і всю Україну. Отримуйте щоденний дохід і змагайтесь із суперниками за вулиці, райони й міста.</p>`:"<p>Поточний прогрес буде втрачено.</p>"}
    ${first?`<p class="hint" style="background:#f4f7fb;border-radius:8px;padding:8px 10px">${MAP_NOTE}</p>`:""}
    ${first&&OLD_SAVE?`<p class="warn">🗺️ Карта оновилась до всієї України, тож стару гру продовжити не вийде — почніть нову.</p>`:""}
    <p><b>Місто, де починаєте:</b> <select id="startSel" class="btn"><option value="-1">🎲 Випадкове</option>${RG.map(r=>`<optgroup label="${r.name}">${r.cities.map(i=>CT[i]).map(c=>`<option value="${c.id}" ${c.id===chosenCity?"selected":""}>${c.name}</option>`).join("")}</optgroup>`).join("")}</select> <button class="btn" id="pickMap" title="Покажіть своє місто на карті України">🗺️ Обрати на карті</button></p><div id="startWarn"></div>
    <p class="hint">Купувати можна лише в місті, де є 📜 дозвіл на бізнес. Перший дозвіл — безкоштовно у стартовому місті; інші — від $1 млн (або 3 дні вашого доходу, якщо це більше) × розмір міста. Міста відкриваються по одному, коли вони потрібні, — тому велике місто (Київ, Дніпро) вперше відкривається кілька секунд.</p>
-   <p><b>Суперники:</b></p>${modeHtml()}
+   <p class="hint">У вашому світі будуть суперники — інші власники, які теж скуповують міста.</p>
    <div class="row">${first?"":'<button class="btn" data-close>Скасувати</button>'}<button class="btn" id="hlp">❓ Правила</button><button class="btn on" data-start>Почати гру</button></div>`);
   document.getElementById("hlp").onclick=help;
   document.getElementById("startSel").onchange=e=>{ chosenCity=+e.target.value; startWarn(); };
@@ -2668,7 +2701,7 @@ function help(){
    <li><b>Гуртова купівля</b> на вулиці — ${lvFrom(LV.bulk)}, з націнкою +20% за зручність. Райони міста гуртом — у картці міста, ${lvFrom(LV.dist)}, теж +20%.</li>
    <li><b>Перекуп</b>: кожен наступний +50% від початкової ціни; попередній власник отримує 80%.</li>
    <li>🏛️ <b>Влада міста</b> (якщо місто ваше): автоматично дозвіл для конкурентів ×2 і ваші об'єкти тут на 25% дорожчі для перекупу; тимчасово — рента 10% (10 або 30 днів), штраф боту, перевірка бізнесу (бот 5 днів не купує тут), ремонт дороги на замовлення (−30% на 5 днів), конфіскація вулиці з будинками ботів (потрібна монополія міста, раз на 30 днів).</li>
-   <li><b>Боти</b> спершу скуповують нічийне; ваше чи чуже перекуповують лише тоді, коли в їхніх містах не лишилось вільного того ж типу (будинків, спецбудівель, вулиць, районів). Від 1 до ${MAX_BOTS}, характер кожного задається окремо. Дружній не перекуповує ваше; нейтральний — кожен ваш об'єкт до 2 разів; агресивний — до 5. Боти перекуповують майно й один в одного (до ${8} разів на об'єкт). Боти стартують у містах вашого регіону.</li>
+   <li><b>Суперники</b> спершу скуповують нічийне, а коли вільного не лишається — перекуповують чуже, зокрема й ваше. Найкращий захист — 🛡️ охорона, монополії й статус власника міста.</li>
    <li><b>Події</b>: ремонти доріг, прориви труб, ярмарки, опалювальний сезон (15.10–15.04, багатоповерхівки −15%), 🎉 дні міст (×2 у місті), храмові свята сіл біля Тернополя (×2 у селі).</li>
    <li>🦈 <b>Поглинання бота</b> (у Рейтингу): з рівня «Мер», якщо бот слабший у ${ABSORB_RATIO} рази (з «Олігарха» — у 3) — викуп усього його майна за ×${ABSORB_MULT}. Гравець вибуває з гри.</li>
    <li><b>Завдання</b> (🎯) з нагородами та <b>досягнення</b> (🏅).</li></ul>
@@ -2870,7 +2903,7 @@ document.getElementById("bBank").onclick=()=>{
   free.sort((a,c)=>c.r-a.r); free.length=Math.min(free.length,10);
   const dd=lastDetail.p||{count:0}; const myCnt=LIST.reduce((t,b)=>t+(b.owner==="p"?1:0),0); let baseSum=0; LIST.forEach(b=>{ if(b.owner==="p") baseSum+=plainIncome(b); });
   const nBroken=brokenMine().length;
-  modal(`<h2>🏦 Банк і бусти</h2><p class="hint">👷 Ремонтна бригада тепер у 📋 Майні.</p>
+  modal(`<h2>🏦 Банк і бусти</h2>
     <div class="sec"><h3>💳 Кредит</h3>${l?`<p>Поточний кредит: ${money$(l.amount)} · платіж ${money$(l.daily)} на день · лишилось ${l.left} днів.${l.overdue?` <b class="bad">Прострочка ${money$(l.overdue)} (${l.late} дн.)</b>`:""}</p><p class="hint">Новий кредит можна взяти, коли повернете цей.</p>`:
       `<p>Можна взяти до <b>${money$(max)}</b> (${loanMax()*100}% статків) на ${LOAN_MIN_DAYS}–${loanDaysMax()} днів${loanDaysMax()<LOAN_MAX_DAYS?` (до ${LOAN_MAX_DAYS} днів — з рівня «Банкір»)`:""}. Повертається рівними щоденними платежами.</p>
       <div class="calc"><label>Сума, $ <input id="lnSum" type="number" min="10" step="10" value="${Math.floor(loanSumSel??Math.min(max,1000))}"></label>
@@ -2924,7 +2957,7 @@ const TUT=[
   {text:"🛣️ Купуй будинки на одній вулиці: якщо всі будівлі вулиці твої — це <b>монополія</b>: твої будинки тут +25%. Далі монополії району, міста, регіону й усієї України додають ще по +25%. Кнопка <b>«Купити вільні будівлі»</b> в картці вулиці купує їх гуртом.", next:true},
   {text:"📈 Що більші статки — то вищий <b>рівень</b> (угорі). Рівні відкривають вулиці, рекламу, спецбудівлі (школи, лікарні…), райони й усе місто.", next:true},
   {text:"🧭 Корисні кнопки: <b>🎯 Завдання</b> — нагороди за цілі, <b>📰 Події</b> — свята й ремонти доріг, <b>📊 Статистика</b> — скільки шкіл тощо твої, <b>🏦 Банк</b> — кредит і ріелтор. На телефоні все це в меню <b>☰</b>.", next:true},
-  {text:"⚔️ Боти теж купують і можуть перекуповувати твоє майно. Захищай важливе <b>🛡️ охороною</b> і стань <b>Мером</b>, щоб поглинути їх. Успіхів! 🍀", next:true, last:true},
+  {text:"⚔️ Суперники теж купують і можуть перекуповувати твоє майно. Захищай важливе <b>🛡️ охороною</b> і стань <b>Мером</b>, щоб поглинути їх. Успіхів! 🍀", next:true, last:true},
 ];
 let tutI=-1, tutTimer=null;
 function startTutorial(){ tutI=0; showTut(); }
@@ -3210,6 +3243,7 @@ function safeFix(d){ try{ const g=d&&d.G; if(!g) return d; if(g.buyer) g.buyer.o
     if(!used&&g.lic&&g.lic.p) g.lic.p=g.lic.p.filter(c=>c!==kc);
     if(g.buyer&&g.buyer.cities) g.buyer.cities=g.buyer.cities.filter(c=>c!==kc); }catch(e){} return d; }
 
+const modeHtml=()=>''; chosenBots=['neutral','neutral','neutral'];
 /* ======================= СТАРТ ======================= */
 (async()=>{
   initWorld(); resize();
