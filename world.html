@@ -3360,7 +3360,7 @@ tick=function(){ G.dayLog={buys:[]}; lastInc=computeIncome(); refresh(); };
 setInterval(()=>{ if(WORLD.ready&&document.visibilityState==="visible"){ try{ achCheck(); chapterCheck(); }catch(e){} } },15000);
 newGameDialog=function(){ toast("🌍 У спільному світі гра одна на всіх — нову почати не можна","bad"); };
 for(const [f,t] of [["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
-  ["bulkUp","Гуртові апгрейди"],["mayorAct","Влада міста"],["decree","Указ"],["skupka","Скупка"],["absorb","Поглинання"],
+  ["bulkUp","Гуртові апгрейди"],["skupka","Скупка"],["absorb","Поглинання"],
   ["shopDialog","Магазин"]])
   if(typeof window[f]==="function") window[f]=function(){ wSoon(t); };
 function wErr(e){ const m=(e&&(e.message||e.details))||String(e); return m.replace(/^.*?ERROR:\s*/,""); }
@@ -3446,6 +3446,16 @@ const W_NOLIC=20;
   el.insertAdjacentHTML("afterbegin",`<div class="sec" style="background:#fff8e1;border-radius:10px;padding:8px 10px"><b>📜 Без дозволу в місті ${esc(CT[ci].name)}</b><br>Ваших будинків тут: <b>${n} з ${W_NOLIC}</b>. Вулиці, райони й місто — лише з дозволом.<div class="row" style="margin-top:6px"><button class="btn on" data-wlic="${ci}">📜 Купити дозвіл — ${money$(wLicCost("p",ci))}</button></div></div>`);
   const bt=el.querySelector("[data-wlic]"); if(bt) bt.onclick=()=>buyLic("p",ci);
   }catch(e){} }; }
+// 🏛️ влада міста у спільному світі: лише рента 10% і Указ (штраф, перевірка, ремонт дороги, конфіскація — вимкнені, рішення 10.12)
+mayorHtml=function(c){ if(c.owner!=="p") return ""; const m=mayorState(c.id), rd=rentPerDay(c.id);
+  let h=`<div class="mayor"><div class="hint">Автоматично: дозвіл для конкурентів тут ×2, ваші об'єкти тут на 25% дорожчі для перекупу.</div>`;
+  h+= m.rentUntil>=G.day?`<div class="good">🏛️ Рента 10% діє до дня ${m.rentUntil} (≈ +${money$(rd)}/день)</div>`
+     : rd<1?`<div class="hint">🏛️ Рента: у місті поки немає чужих будинків.</div>`
+     : MAYOR.rent.days.map((d,i)=>{ const c$=Math.max(50,Math.round(rd*MAYOR.rent.k[i])); return `<button class="act boost" data-act="mRent" data-id="${c.id}" data-d="${i}" ${G.money.p<c$?"disabled":""}>🏛️ Рента 10% на ${d} днів — ${money$(c$)} (≈ +${money$(rd)}/день)</button>`; }).join("");
+  return h+`<div class="hint">Штрафи, перевірки, ремонт доріг і конфіскація у спільному світі вимкнені — щоб не цькувати живих гравців.</div></div>`; };
+mayorAct=function(act,id,btn){ if(act!=="mRent"){ wSoon("Цей інструмент мера"); return; }
+  wAct("w_rent",{p_city:id,p_opt:+btn.dataset.d},d=>{ mayorState(id).rentUntil=d.until; toast("🏛️ Міська рента 10% у місті "+CT[id].name+" до дня "+d.until+" (за "+money$(d.cost)+")","gold"); }); };
+decree=function(c){ if(pLv()<LV.decree) return; wAct("w_decree",{},d=>{ G.decreeLast=G.day; toast("📜 Указ: завтра свято в місті "+d.cities+" — дохід усіх будівель ×2","gold"); wEvents(); }); };
 // 📣 реклама на вулиці й 🛡️ охорона — на сервері
 adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner==="p"&&b.main<0) t+=b.inc0*(1+0.2*(b.rl||0)); } return Math.max(10,Math.round(t*0.5*5/1.5)); };
 advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
@@ -3507,9 +3517,11 @@ async function wPullMe(){
   if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; await wEvents(); await wQuests(); lastInc=computeIncome(); refresh(); } WORLD.paused=w.data.paused; paintWorldBadge(); }
 }
 // події світу (свята) — щоб дохід у браузері збігався із серверним
-async function wEvents(){ const {data}=await SB.from("w_events").select("type,city,name,from_day,until_day"); if(!data||!G) return;
+async function wEvents(){ const {data}=await SB.from("w_events").select("type,city,name,from_day,until_day,uid"); if(!data||!G) return;
   try{ const ads=(await SB.from("w_ads").select("street,uid,until_day")).data||[]; G.ads=ads.filter(a=>a.until_day>=G.day).map(a=>({street:a.street,who:a.uid===ME.id?"p":WORLD.key[a.uid],until:a.until_day})).filter(a=>a.who); }catch(e){}
-  G.events=data.filter(e=>e.type==="holiday"&&G.day>=e.from_day&&G.day<=e.until_day&&CT[e.city]).map(e=>({type:"holiday",city:CT[e.city].name,village:null,name:e.name,until:e.until_day})); }
+  G.events=data.filter(e=>e.type==="holiday"&&G.day>=e.from_day&&G.day<=e.until_day&&CT[e.city]).map(e=>({type:"holiday",city:CT[e.city].name,village:null,name:e.name,until:e.until_day}));
+  const dc=data.filter(e=>e.type==="decree"&&e.until_day>=G.day); G.decree=dc.length?{cities:dc.map(e=>e.city),day:dc[0].from_day}:null;
+  G.mayor={}; data.filter(e=>e.type==="rent"&&e.until_day>=G.day).forEach(e=>{ mayorState(e.city).rentUntil=e.until_day; }); }
 async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=true; try{ await wLoadAll(); } finally{ WORLD.reloading=false; } }
 async function wLoadAll(){
   WORLD.ready=false;
