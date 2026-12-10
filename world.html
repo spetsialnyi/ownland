@@ -278,7 +278,7 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
 @media (max-width:380px){ .stat b{font-size:13px!important} #hLvl{font-size:11.5px!important} .lvl{padding:3px 5px!important} }
 </style>
 </head>
-<body>
+<body><div id="wCover" style="position:fixed;inset:0;z-index:9;background:linear-gradient(180deg,#14532d,#15803d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 20px system-ui,Segoe UI,Arial;text-align:center;gap:14px"><div style="font-size:64px">🌍</div><div>OWNLAND · Спільний світ</div><div style="font-weight:500;font-size:15px;opacity:.85">Завантажую світ…</div></div><script>window.WORLD_MODE=true;</script>
 <div id="loading">OWNLAND · завантаження…</div>
 <button id="bChap" class="chapChip" title="Сюжет: ваш шлях від першого будинку до всієї України"></button>
 <button id="bCity" class="cityChip" title="Усі міста, дозволи і ваш дохід у них">📍 <span id="hCity">Тернопіль</span> <span class="lk" id="hCityLic"></span> ▾</button>
@@ -2455,7 +2455,7 @@ async function cloudPull(){
 // 🎁 Щоденний бонус (27.11): день реєстрації — без бонусу; далі за кожен новий день входу в гру: $50, $70, $100, $150, $200, $250 (і далі $250)
 const DAILY_LADDER = [50,70,100,150,200,250];
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
-function dailyCheck(){
+function dailyCheck(){ if(window.WORLD_MODE) return;
   if(!G||document.querySelector("#modal.show [data-start]")) return; const t=todayStr(); if(G.dailyDate===t) return;
   if(!G.dailyDate||!G.loginDays){ G.dailyDate=t; G.loginDays=1; return; }   // перший день гри (або стара гра) — без бонусу
   G.dailyDate=t; G.loginDays++;
@@ -3550,7 +3550,7 @@ async function wLoadAll(){
   await wEvents();
   pvRebuild&&pvRebuild(); lvCache=null; MONO=null;
   if(!(WORLD.keepCity!=null&&LOADED.has(WORLD.keepCity))) curCity=WORLD.city; else curCity=WORLD.keepCity; WORLD.keepCity=null; selected=null; renderPanel(); renderLegend(); lastInc=computeIncome(); refresh(); requestDraw();
-  WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge();
+  WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge(); wUncover();
 }
 function wSubscribe(){
   if(WORLD.chan) return;
@@ -3572,6 +3572,7 @@ function wChooseCity(){ return new Promise(async res=>{ const st=(await SB.rpc("
     ${st.map(c=>{ const pct=Math.round(c.sold/Math.max(1,c.n_all)*100); return `<button class="btn" style="display:block;width:100%;text-align:left;margin:6px 0" data-wc="${c.id}"><b>${esc(c.name)}</b> · ${c.n_all.toLocaleString("uk")} будівель · куплено <b>${pct}%</b> · вільних ${(c.n_all-c.sold).toLocaleString("uk")} · гравців: ${c.players}</button>`; }).join("")}
     <p class="hint">Порада: у місті, де куплено менше, легше стартувати.</p>`);
   document.querySelectorAll("[data-wc]").forEach(b=>b.onclick=()=>{ closeModal(true); res(+b.dataset.wc); }); }); }
+function wUncover(){ const c=document.getElementById("wCover"); if(c) c.remove(); }
 function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el){ el=document.createElement("div"); el.id="worldBadge";
     el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:5;pointer-events:none;white-space:nowrap;background:#1f3b57;color:#fff;border-radius:10px;padding:6px 10px;font:600 12px Segoe UI,Arial;box-shadow:0 2px 8px #0003";
     document.body.appendChild(el); }
@@ -3581,8 +3582,8 @@ startForUser=async function(){
   const ex=await SB.from("w_players").select("uid").eq("uid",ME.id).maybeSingle();
   if(!ex.data){ const city=await wChooseCity(); if(city==null) return; WORLD.city=city; }
   const r=await SB.rpc("w_join",{p_name:ME.name||"Гравець",p_city:WORLD.city});
-  if(r.error){ modal(`<h2>🌍 Спільний світ</h2><p class="warn">${esc(wErr(r.error))}</p>`); return; }
-  try{ await wLoadAll(); }catch(e){ modal(`<h2>🌍 Спільний світ</h2><p class="warn">Не вдалося завантажити світ: ${esc(wErr(e))}</p>`); return; }
+  if(r.error){ wUncover(); modal(`<h2>🌍 Спільний світ</h2><p class="warn">${esc(wErr(r.error))}</p>`); return; }
+  try{ await wLoadAll(); }catch(e){ wUncover(); modal(`<h2>🌍 Спільний світ</h2><p class="warn">Не вдалося завантажити світ: ${esc(wErr(e))}</p>`); return; }
   setSpeed(0); await home(); wSubscribe();
   toast("🌍 Ви у спільному світі! Тут ваші суперники — живі гравці. Місто: "+CT[WORLD.city].name,"gold");
   setInterval(()=>{ if(document.visibilityState==="visible") wPullMe(); },10000);
