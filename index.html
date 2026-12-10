@@ -307,7 +307,7 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
   <button class="btn" id="bAch" title="Досягнення">🏅<span class="lbl l2"> Досягнення</span></button>
   <button class="btn" id="bRank" title="Рейтинг і суперники">🏆<span class="lbl l2"> Рейтинг</span></button>
   <button class="btn" id="bMore" title="Правила, навчання, нова гра">⚙️<span class="lbl l2"> Ще</span></button>
-  <button id="bHelp" style="display:none"></button><button id="bNew" style="display:none"></button>
+  <button id="bHelp" style="display:none"></button><button id="bAbout" style="display:none"></button><button id="bNew" style="display:none"></button>
   </div>
   <button class="btn" id="bMenu" title="Меню">☰</button>
 </header>
@@ -2828,7 +2828,7 @@ document.getElementById("bMore").onclick=e=>{
   e.stopPropagation();
   const r=e.currentTarget.getBoundingClientRect();
   if(menuEl.classList.toggle("show")){
-    menuEl.innerHTML=[["bHelp","❓ Правила"],["bTut","🎓 Навчання"],["bSnd",sndOn?"🔊 Звук: увімк.":"🔇 Звук: вимк."],["bNew","🔄 Нова гра"]].map(([id,t])=>`<button data-m="${id}">${t}</button>`).join("");
+    menuEl.innerHTML=[["bHelp","❓ Правила"],["bTut","🎓 Навчання"],["bAbout","✉️ Зв'язок і автор"],["bSnd",sndOn?"🔊 Звук: увімк.":"🔇 Звук: вимк."],["bNew","🔄 Нова гра"]].map(([id,t])=>`<button data-m="${id}">${t}</button>`).join("");
     menuEl.style.right=Math.max(8,innerWidth-r.right)+"px";
   }
 };
@@ -2993,12 +2993,21 @@ function uiUnlock(n){
   for(const [id] of UNL){ const on=!!G.unl[id]; const b=document.getElementById(id); if(b) b.style.display=on?"":"none";
     document.querySelectorAll('#mnav [data-go="'+id+'"]').forEach(x=>x.style.display=on?"":"none"); }
 }
+/* ======================= ЗВ'ЯЗОК І АВТОР ======================= */
+function aboutDialog(){ modal(`<h2>✉️ Зв'язок і автор</h2>
+  <div class="sec"><b>💬 Написати нам</b><p>Питання, ідеї, помилки в грі чи на карті — пишіть у приватні повідомлення TikTok:<br>
+  <a href="https://www.tiktok.com/@ownland.game" target="_blank" rel="noopener">@ownland.game</a></p>
+  <p class="hint">Якщо пишете про помилку — додайте місто, назву вулиці або скріншот, так виправимо швидше.</p></div>
+  <div class="sec"><b>👨‍💻 Розробник</b><p>Гру створив <b>spetsialnyi</b>.</p>
+  <p class="hint">OWNLAND · Володіння — закритий тест.</p></div>
+  <div style="text-align:right"><button class="btn" onclick="closeModal()">Закрити</button></div>`); }
+document.getElementById("bAbout").onclick=aboutDialog;
 /* ======================= МЕНЮ (телефон) ======================= */
 const menuEl=document.getElementById("menu");
 document.getElementById("bMenu").onclick=e=>{
   e.stopPropagation(); menuEl.style.right="8px";
   if(menuEl.classList.toggle("show")){
-    const items=[["bMine","📋 Моє майно"],["bStats","📊 Статистика"],["bQuests","🎯 Завдання"],["bEvents","📰 Події"],["bBank","🏦 Банк і бусти"],["bAch","🏅 Досягнення"],["bRank","🏆 Рейтинг і суперники"],["bCity","🏙️ Міста"],["bLvl","⭐ Рівні"],["bHelp","❓ Правила"],["bTut","🎓 Навчання"],["bSnd",sndOn?"🔊 Звук: увімк.":"🔇 Звук: вимк."],["bNew","🔄 Нова гра"]];
+    const items=[["bMine","📋 Моє майно"],["bStats","📊 Статистика"],["bQuests","🎯 Завдання"],["bEvents","📰 Події"],["bBank","🏦 Банк і бусти"],["bAch","🏅 Досягнення"],["bRank","🏆 Рейтинг і суперники"],["bCity","🏙️ Міста"],["bLvl","⭐ Рівні"],["bHelp","❓ Правила"],["bTut","🎓 Навчання"],["bAbout","✉️ Зв'язок і автор"],["bSnd",sndOn?"🔊 Звук: увімк.":"🔇 Звук: вимк."],["bNew","🔄 Нова гра"]];
     if(isMobile()) for(let n=items.length-1;n>=0;n--) if(["bMine","bCity","bQuests"].includes(items[n][0])||(items[n][0]==="bBank"&&uiOpen("bBank"))) items.splice(n,1);
     for(let n=items.length-1;n>=0;n--) if(!uiOpen(items[n][0])) items.splice(n,1);
     menuEl.innerHTML=items.map(([id,t])=>{ let extra=""; if(id==="bQuests"&&G){ const q=G.quests.filter(x=>!x.done).length; if(q) extra=` <span class="tag y">${q}</span>`; } if(id==="bEvents"&&G&&G.unseenNews) extra=` <span class="tag y">${G.unseenNews}</span>`; return `<button data-m="${id}">${t}${extra}</button>`; }).join("");
