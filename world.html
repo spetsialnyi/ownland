@@ -3461,6 +3461,8 @@ adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner=
 advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
   wAct("w_ad",{p_street:st.id},d=>{ G.ads=G.ads||[]; G.ads.push({street:st.id,who:"p",until:d.until}); toast("📣 Реклама на "+st.name+": +50% доходу ваших будівель до дня "+d.until+" (за "+money$(d.cost)+")"); }); };
 shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=>{ o.shield=d.until; toast("🛡️ Охорона до дня "+d.until+": "+objTitle(o)+" (за "+money$(d.cost)+")"); }); };
+// 📖 глави сюжету: прогрес зберігається на сервері, щоб «Главу завершено» не показувало після кожного оновлення
+{ const _cc=chapterCheck; chapterCheck=function(){ if(!G) return; const before=G.chap||0; _cc(); if(WORLD.ready&&(G.chap||0)>before) SB.rpc("w_chap",{p_n:G.chap}); }; }
 // 🏅 досягнення: умову перевіряє сервер, нагорода — лише з сервера й лише один раз
 const W_ACH_TRY={}; for(const id of ["alone","absorb","west","center","east","south","ukraine","crimea","rent","fine","conf","decree"]) W_ACH_TRY[id]=1;   // у спільному світі поки недоступні
 achCheck=function(){ if(!G||!WORLD.ready) return; G.ach=G.ach||{};
@@ -3543,7 +3545,7 @@ async function wLoadAll(){
   WORLD.key={}; WORLD.uid={p:ME.id};
   others.forEach((p,i)=>{ const k="b"+i; WORLD.key[p.uid]=k; WORLD.uid[k]=p.uid; OWN[k].name=p.name; G.money[k]=+p.money; G.lic[k]=p.licences||[p.start_city]; });
   const me=me0; if(me){ G.money.p=+me.money; wBrig(me.brig); wBank(me); wBuyerSync(me.buyer);
-    const dd=me.data||{}; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; }
+    const dd=me.data||{}; G.chap=+dd.chap||0; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; }
   try{ await SB.rpc("w_quests_now"); }catch(e){} await wQuests();
   for(const r of own) wApply(r);
   G.stats.bought=Math.max(G.stats.bought||0,countOwned("p")); G.stats.maxRl=null;
