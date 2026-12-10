@@ -3585,6 +3585,9 @@ startForUser=async function(){
   if(r.error){ wUncover(); modal(`<h2>🌍 Спільний світ</h2><p class="warn">${esc(wErr(r.error))}</p>`); return; }
   try{ await wLoadAll(); }catch(e){ wUncover(); modal(`<h2>🌍 Спільний світ</h2><p class="warn">Не вдалося завантажити світ: ${esc(wErr(e))}</p>`); return; }
   setSpeed(0); await home(); wSubscribe();
+  // 🎁 щоденний бонус — на сервері (день 2: $50, 3: $70, 4: $100, 5: $150, 6: $200, з 7-го: $250 щодня)
+  const wDaily=async()=>{ try{ const {data}=await SB.rpc("w_daily"); if(data&&data.bonus>0){ if(data.money!=null) G.money.p=+data.money; sfx("coin"); refresh(); } }catch(e){} };
+  setTimeout(wDaily,1500); setInterval(()=>{ if(document.visibilityState==="visible") wDaily(); },600000);
   toast("🌍 Ви у спільному світі! Тут ваші суперники — живі гравці. Місто: "+CT[WORLD.city].name,"gold");
   setInterval(()=>{ if(document.visibilityState==="visible") wPullMe(); },10000);
 };
