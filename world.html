@@ -3465,7 +3465,7 @@ shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=
 setInterval(()=>{ if(!WORLD.t0||WORLD.paused) return; const el=(Date.now()-WORLD.t0)/1000; dayProgress=(el%WORLD.dayLen)/WORLD.dayLen;
   const dn=Math.floor(el/WORLD.dayLen)+1; if(G&&dn>G.day&&!WORLD.dayPull){ WORLD.dayPull=1; setTimeout(()=>{ WORLD.dayPull=0; wPullMe(); },70000); } },1000);
 // 📖 глави сюжету: прогрес зберігається на сервері, щоб «Главу завершено» не показувало після кожного оновлення
-{ const _cc=chapterCheck; chapterCheck=function(){ if(!G) return; const before=G.chap||0; _cc(); if(WORLD.ready&&(G.chap||0)>before) SB.rpc("w_chap",{p_n:G.chap}); }; }
+{ const _cc=chapterCheck; chapterCheck=function(){ if(!G) return; const before=G.chap||0; _cc(); if(WORLD.ready&&(G.chap||0)>before) SB.rpc("w_chap",{p_n:G.chap}).then(()=>{}); }; }
 // 🏅 досягнення: умову перевіряє сервер, нагорода — лише з сервера й лише один раз
 const W_ACH_TRY={}; for(const id of ["alone","absorb","west","center","east","south","ukraine","crimea","rent","fine","conf","decree"]) W_ACH_TRY[id]=1;   // у спільному світі поки недоступні
 achCheck=function(){ if(!G||!WORLD.ready) return; G.ach=G.ach||{};
@@ -3557,6 +3557,9 @@ async function wLoadAll(){
   await wEvents();
   pvRebuild&&pvRebuild(); lvCache=null; MONO=null;
   if(!(WORLD.keepCity!=null&&LOADED.has(WORLD.keepCity))) curCity=WORLD.city; else curCity=WORLD.keepCity; WORLD.keepCity=null; selected=null; renderPanel(); renderLegend(); lastInc=computeIncome(); refresh(); requestDraw();
+  // глави, які вже виконані, — тихо (без фанфар) і одразу на сервер
+  { const c0=G.chap||0; while(G.chap<CHAPTERS.length&&CHAPTERS[G.chap].goals.every(g=>{ try{ return g.ok(); }catch(e){ return false; } })) G.chap++;
+    if(G.chap>c0) SB.rpc("w_chap",{p_n:G.chap}).then(()=>{}); renderChapChip(); }
   WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge(); wUncover();
 }
 function wSubscribe(){
