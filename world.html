@@ -3587,7 +3587,7 @@ startForUser=async function(){
   toast("🌍 Ви у спільному світі! Тут ваші суперники — живі гравці. Місто: "+CT[WORLD.city].name,"gold");
   setInterval(()=>{ if(document.visibilityState==="visible") wPullMe(); },10000);
 };
-document.head.insertAdjacentHTML("beforeend","<style>[data-sp],div:has(>[data-sp]){display:none!important}</style>");
+document.head.insertAdjacentHTML("beforeend","<style>[data-sp],div:has(>[data-sp]),#mSpeed,#cloudSt{display:none!important}</style>");
 document.title="OWNLAND · Спільний світ (тест)";
 </script>
 </body>
