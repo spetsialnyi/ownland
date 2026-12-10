@@ -3439,11 +3439,11 @@ function wSubscribe(){
   }).subscribe();
 }
 function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el){ el=document.createElement("div"); el.id="worldBadge";
-    el.style.cssText="position:fixed;left:10px;bottom:62px;z-index:30;background:#1f3b57;color:#fff;border-radius:10px;padding:6px 10px;font:600 12px Segoe UI,Arial;box-shadow:0 2px 8px #0003";
+    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:5;pointer-events:none;white-space:nowrap;background:#1f3b57;color:#fff;border-radius:10px;padding:6px 10px;font:600 12px Segoe UI,Arial;box-shadow:0 2px 8px #0003";
     document.body.appendChild(el); }
   el.textContent="🌍 Спільний світ · тест · гравців: "+(Object.keys(WORLD.key).length+1)+(WORLD.paused?" · ⏸ час зупинено":""); }
 startForUser=async function(){
-  closeModal(); cloudStatus("🌍","Спільний світ");
+  AUTH_GATE=false; closeModal(true); cloudStatus("🌍","Спільний світ");
   const r=await SB.rpc("w_join",{p_name:ME.name||"Гравець",p_city:WORLD.city});
   if(r.error){ modal(`<h2>🌍 Спільний світ</h2><p class="warn">${esc(wErr(r.error))}</p>`); return; }
   try{ await wLoadAll(); }catch(e){ modal(`<h2>🌍 Спільний світ</h2><p class="warn">Не вдалося завантажити світ: ${esc(wErr(e))}</p>`); return; }
