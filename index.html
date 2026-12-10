@@ -1257,10 +1257,30 @@ function eventTitle(e){
   if(e.type==="holiday") return "🎉 "+e.name+": дохід "+(e.village?"будівель села":"будівель міста")+" ×2";
   return "";
 }
+
+/* 09.12: 🏆 рейтинг міста, 🥇 лідер тижня (лише відзнака, без грошей), 🎉 «Тиждень міста» — раз на 14 днів випадкове місто 7 днів має дохід будівель ×2 */
+function cityTop(ci){ const cc=CITY_CNT[ci]||{}; return Object.keys(cc).filter(k=>cc[k]>0).map(k=>[k,cc[k]]).sort((a,b)=>b[1]-a[1]); }
+function cityRankHtml(c){ const top=cityTop(c.id); if(!top.length) return "";
+  const tot=c.nb||1, wk=G.wk&&G.wk[c.id];
+  const rows=top.slice(0,5).map(([k,n],i)=>`<tr${k==="p"?' style="background:#ecfdf5"':""}><td style="padding:3px 6px 3px 0">${["🥇","🥈","🥉"][i]||(i+1)}</td><td style="padding:3px 6px">${ownerHtml(k)}</td><td style="padding:3px 0;text-align:right;white-space:nowrap">${n.toLocaleString("uk-UA")} · ${(n/tot*100).toFixed(n/tot<0.01?1:0)}%</td></tr>`).join("");
+  const me=top.findIndex(x=>x[0]==="p");
+  return grp("c-rank","🏆 Рейтинг міста"+(me>=0?` · ви ${me+1}-й`:""),`<table style="width:100%;font-size:13px;border-collapse:collapse">${rows}</table>
+    ${me>4?`<div class="hint">Ви: ${me+1}-е місце (${top[me][1].toLocaleString("uk-UA")} будівель)</div>`:""}
+    <div class="hint">${wk?`🥇 Лідер минулого тижня: ${OWN[wk.k]?OWN[wk.k].name.replace(" (бот)",""):"—"} (день ${wk.day}). `:""}Щотижня найбільший власник міста отримує відзнаку «Лідер тижня».</div>`); }
+function weeklyLeaders(){ if(!G||G.day%7!==0) return; G.wk=G.wk||{}; G.wkWins=G.wkWins||{};
+  for(const c of CT){ const top=cityTop(c.id); if(!top.length) continue; const k=top[0][0]; G.wk[c.id]={k,day:G.day}; G.wkWins[k]=(G.wkWins[k]||0)+1;
+    if(k==="p"){ toast("🥇 Ви — лідер тижня в місті "+c.name+"!","gold"); newsLog("🥇 Ви — лідер тижня в місті "+c.name); }
+    else if(c.id===curCity) newsLog("🥇 Лідер тижня в місті "+c.name+": "+OWN[k].name.replace(" (бот)","")); } }
+function seasonEvent(){ if(!G) return; if(!G.sev) G.sev={next:G.day+3};
+  if(G.day<G.sev.next) return;
+  const pick=CT[Math.floor(Math.random()*CT.length)]; const name="Тиждень міста "+pick.name;
+  G.events.push({type:"holiday",city:pick.name,village:null,name,until:G.day+6}); G.sev={next:G.day+14,city:pick.id};
+  toast("🎉 "+name+": 7 днів дохід будівель міста ×2!","gold"); newsLog("🎉 "+name+": до дня "+(G.day+6)+" дохід будівель міста ×2"); }
 function updateEvents(){
   G.events=G.events.filter(e=>e.until>=G.day);
   G.ads=G.ads.filter(a=>a.until>=G.day);
   const t=gameDate();
+  try{ seasonEvent(); weeklyLeaders(); }catch(e){ console.error(e); }
   todaysHolidays().forEach(h=>{ if(!G.events.some(e=>e.type==="holiday"&&e.name===h.name)) addEvent({type:"holiday",city:h.city,village:h.village||null,name:h.name,until:G.day}); });
   if(inHeating(t) && !G.heatNotified){ G.heatNotified=true; newsLog("🔥 Почався опалювальний сезон: багатоповерхівки приносять на 15% менше (витрати на опалення)"); }
   if(!inHeating(t) && G.heatNotified){ G.heatNotified=false; newsLog("☀️ Опалювальний сезон закінчився: багатоповерхівки знову приносять повний дохід"); }
@@ -1272,7 +1292,7 @@ function updateEvents(){
     else if(!G.events.some(e=>e.type==="fair")) addEvent({type:"fair",until:G.day+1});
   }
 }
-function evCity(e){ return e.city!=null?e.city:e.dist!=null&&DS[e.dist]?DS[e.dist].city:e.street!=null&&ST[e.street]?ST[e.street].city:null; }
+function evCity(e){ return e.city!=null?(typeof e.city==="string"?CT.findIndex(c=>c.name===e.city):e.city):e.dist!=null&&DS[e.dist]?DS[e.dist].city:e.street!=null&&ST[e.street]?ST[e.street].city:null; }
 function evMine(e){ const ids=e.dist!=null&&DS[e.dist]?DS[e.dist].blds:e.street!=null&&ST[e.street]?ST[e.street].blds:null; return !!(ids&&ids.some(i=>B[i]&&B[i].owner==="p")); }
 function addEvent(e){ G.events.push(e); const ec=evCity(e); if(ec!=null&&ec!==curCity&&!evMine(e)) return; newsLog(eventTitle(e)+(e.until>G.day?" (до "+dateStr(gameDate(e.until))+")":" (сьогодні)")); }
 /* Новини суперників (03.12): боти коментують свої великі покупки й перекупи вашого майна — за характером.
@@ -1948,6 +1968,7 @@ function profDialog(k){ if(!G||!OWN[k]) return;
    ${row("Вулиць · районів · міст",`${terr.s} · ${terr.d} · ${terr.c}`)}${terr.r||terr.u?row("Регіонів · Україна",`${terr.r} · ${terr.u?"👑":"—"}`):""}
    ${row("Дозволи на бізнес",lic.length?lic.join(", "):"—")}
    ${cc.length?row("Найбільше майна",cc.slice(0,3).map(([c,n])=>`${c.name} (${n.toLocaleString("uk-UA")})`).join(", ")):""}
+   ${G.wkWins&&G.wkWins[k]?row("🥇 Лідер тижня",G.wkWins[k]+" раз(и)"):""}
    ${!me?row("⚔️ Перекупив у вас",took):""}${!me?row("🏆 Ви перекупили в нього",lost):""}</table>
    <div class="row"><button class="btn on" data-close>Закрити</button></div>`);
   const c=document.querySelector("#mCard [data-close]"); if(c) c.onclick=()=>closeModal(); }
@@ -2232,7 +2253,7 @@ function renderPanel(){
   }
   const cityObj=CT[b?b.city:st?st.city:ds?ds.city:curCity];
   h+=`<div class="sec" data-k="c" data-sum="${sumLine(cityObj)}"><h3>🏙️ ${cityObj.name} і околиці</h3><div class="sub">${cityObj.oblast} область</div>${monoHtml(cityObj)}${kvs([["Власник",ownerHtml(cityObj.owner)],["Будівель (куплено)",cityObj.blds.length.toLocaleString("uk-UA")+" ("+ownedOn(cityObj.blds).toLocaleString("uk-UA")+")"],["Дохід міста",money$(objIncome(cityObj))+" / день"],["Ціна",money$(costFor(cityObj))]])}
-    ${hasLic("p",cityObj.id)?actionHtml(cityObj):licHtml(cityObj)}${histHtml(cityObj)}${protectHtml(cityObj)}${grp("c-may","🏛️ Влада міста"+(cityObj.owner==="p"&&mayorState(cityObj.id).rentUntil>=G.day?" · рента діє":""),mayorHtml(cityObj)+decreeHtml(cityObj))}${grp("c-bulk","🛒 Викупити вільне в місті",districtBulkHtml(cityObj)+bulkHtml(cityObj))}${grp("c-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(cityObj))}<div class="hint">${CITY_SHARE*100}% доходу всіх куплених будівель міста й околиць. Монополія: місто ваше + понад 50% будинків міста в районах, де у вас монополія → ще +25% вашим будинкам, які вже мають бонус району.</div></div>`;
+    ${hasLic("p",cityObj.id)?actionHtml(cityObj):licHtml(cityObj)}${histHtml(cityObj)}${cityRankHtml(cityObj)}${protectHtml(cityObj)}${grp("c-may","🏛️ Влада міста"+(cityObj.owner==="p"&&mayorState(cityObj.id).rentUntil>=G.day?" · рента діє":""),mayorHtml(cityObj)+decreeHtml(cityObj))}${grp("c-bulk","🛒 Викупити вільне в місті",districtBulkHtml(cityObj)+bulkHtml(cityObj))}${grp("c-up","⬆️ Апгрейд ваших будинків тут",bulkUpHtml(cityObj))}<div class="hint">${CITY_SHARE*100}% доходу всіх куплених будівель міста й околиць. Монополія: місто ваше + понад 50% будинків міста в районах, де у вас монополія → ще +25% вашим будинкам, які вже мають бонус району.</div></div>`;
   if(cityObj.crimea){ const sh=crimeaShare("p"), ok=crimeaOk("p");
     h=h.replace(/(<div class="sec" data-k="c"[^>]*>)/,`$1`);
     h+=`<div class="sec crimeaSec"><div class="${ok?"good":""}" style="font-size:13px">🌻 <b>Статус «Господар Криму»</b>: ${ok?"✓ ваш! Крим — це Україна 🇺🇦":`у вас ${(sh*100).toFixed(1)}% будинків Сімферополя й Севастополя разом — потрібно понад 50% (або обидва міста)`}</div></div>`; }
