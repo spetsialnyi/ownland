@@ -712,8 +712,17 @@ function addCity(ci,M){
   c.blds.forEach(id=>{ const b=B[id]; if(!b.special) return; const r=SPEC[b.type].r;
     for(let gx=Math.floor((b.cx-r)/CC);gx<=Math.floor((b.cx+r)/CC);gx++) for(let gy=Math.floor((b.cy-r)/CC);gy<=Math.floor((b.cy+r)/CC);gy++)
       (cg.get(gx+","+gy)||[]).forEach(j=>{ const o=B[j]; if(o!==b && !o.special && o.type!=="garage" && Math.hypot(o.cx-b.cx,o.cy-b.cy)<=r) (b.near===EMPTY?(b.near=[]):b.near).push(j); }); });
+  lmAttach(c,ci,cg,CC);
   c.loaded=true; LOADED.add(ci); ALLARR=null; MONO=null; lvCache=null; CRIM=null; cityDirty.add(ci); iconsDirty=true;
 }
+/* ⭐ Пам'ятки (10.12): лише позначка й престиж — без бонусів до доходу. LANDMARKS[ключ міста]=[[назва,x,y],…] у координатах гри (м) */
+function lmAttach(c,ci,cg,CC){ c.lms=[]; const L=(window.LANDMARKS||{})[CITIES[ci].key]; if(!L) return;
+  for(const [n,x,y] of L){ let best=null,bd=35;
+    for(let gx=Math.floor((x-40)/CC);gx<=Math.floor((x+40)/CC);gx++) for(let gy=Math.floor((y-40)/CC);gy<=Math.floor((y+40)/CC);gy++)
+      (cg.get(gx+","+gy)||[]).forEach(j=>{ const o=B[j]; const d=Math.hypot(o.cx-x,o.cy-y); if(d<bd){ bd=d; best=o; } });
+    if(best&&!best.lm) best.lm=n; c.lms.push({n,x,y,b:best?best.id:-1}); } }
+function lmTotal(){ let n=0; for(const c of CT) if(c&&c.lms) n+=c.lms.filter(l=>l.b>=0).length; return n; }
+function lmOwned(k){ let n=0; for(const c of CT) if(c&&c.lms) for(const l of c.lms) if(l.b>=0&&B[l.b]&&B[l.b].owner===k) n++; return n; }
 // Контури будинків і доріг (Path2D) будуються лише для міст, які ви дивитесь на карті
 const TILE=1500;   // м: карта міста малюється квадратами — перемальовується лише той, де щось змінилось
 let BRK_OPEN=null;   // скільки ваших зламаних будівель без бригади (для значка 🔧); null — перерахувати (28.11)
@@ -1475,6 +1484,7 @@ const ACH = [
   {id:"decree", ic:"📜", name:"Свято за указом",      desc:"Видати Указ",                   r:5000,   ok:()=>(G.stats.decrees||0)>=1},
   {id:"legend", ic:"🌟", name:"Легенда",              desc:"Досягти рівня «Мультимільйонер»", r:100000, ok:()=>pLv()>=LV.legend},
   {id:"billion",ic:"💎", name:"Мільярдер",            desc:"Статки $1 000 000 000",         r:10000000, ok:()=>worth("p")>=1e9},
+  {id:"lm5",    ic:"⭐", name:"Хранитель спадщини", desc:"Володіти 5 пам'ятками міст (без грошової нагороди)", ok:()=>lmOwned("p")>=5}
 ];
 let ownCountCache=null;
 /* ---- 🌻 Статус «Господар Криму» (рішення 28.11) ----
@@ -1889,6 +1899,11 @@ function draw(){
       if(reno){ ctx.font="bold 10px Segoe UI"; ctx.fillStyle="#8a6100"; ctx.fillText("★".repeat(b.rl),x,y+(b.special?14:0)); ctx.fillStyle="#56616e"; }
     });
   }
+  if(s>0.06){ ctx.textAlign="center"; ctx.textBaseline="middle";
+    for(const c of CT){ if(!c||!c.lms||!c.lms.length||!cityVisible(c)) continue;
+      for(const l of c.lms){ const x=X(l.x), y=Y(l.y); if(x<-60||x>W+60||y<-30||y>H+30) continue;
+        ctx.font=(s>0.3?"16px":"13px")+" Segoe UI Emoji, Apple Color Emoji, sans-serif"; ctx.fillText("⭐",x,y-(s>0.12?16:0));
+        if(s>0.25){ ctx.font="700 11px Segoe UI, Arial"; ctx.lineWidth=3; ctx.strokeStyle="#fff"; ctx.fillStyle="#7a5a00"; ctx.strokeText(l.n,x,y-30); ctx.fillText(l.n,x,y-30); ctx.fillStyle="#56616e"; } } } }
   if(s<FAR_S){
     drawRegionLabels(s,X,Y);
     const small=W<600;
@@ -1992,6 +2007,7 @@ function profDialog(k){ if(!G||!OWN[k]) return;
    ${row("Дозволи на бізнес",lic.length?lic.join(", "):"—")}
    ${cc.length?row("Найбільше майна",cc.slice(0,3).map(([c,n])=>`${c.name} (${n.toLocaleString("uk-UA")})`).join(", ")):""}
    ${G.wkWins&&G.wkWins[k]?row("🥇 Лідер тижня",G.wkWins[k]+" раз(и)"):""}
+   ${lmTotal()?row("⭐ Пам'яток у власності",lmOwned(k)+" з "+lmTotal()):""}
    ${!me?row("⚔️ Перекупив у вас",took):""}${!me?row("🏆 Ви перекупили в нього",lost):""}</table>
    <div class="row"><button class="btn on" data-close>Закрити</button></div>`);
   const c=document.querySelector("#mCard [data-close]"); if(c) c.onclick=()=>closeModal(); }
@@ -2256,7 +2272,7 @@ function renderPanel(){
     rows.push(["Окупність",net>0?Math.ceil(costFor(b)/net)+" днів":"—"]);
     let reno="";
     if(b.owner==="p"&&b.rl<RENO_MAX){ const c=renoCost(b); reno=countOwned("p")>=RENO_MIN_OWNED?`<button class="act boost" data-act="reno" data-id="${b.id}" ${G.money.p<c||b.broken?"disabled":""}>⬆️ Апгрейд ${b.rl+1} (+20% доходу) — ${money$(c)}</button>`:`<button class="act boost" disabled>🔒 Апгрейди — коли матимете ${RENO_MIN_OWNED}+ будівель</button>`; }
-    h+=`<div class="sec" data-k="b" data-sum="${sumLine(b)}"><h3>${t.icon} ${b.name||t.name}</h3><div class="sub">${st?st.name:"без вулиці"}${b.hn?", "+b.hn:""}${b.sub?" · "+b.sub:""}${b.name?" · "+t.name:""}</div>${effectTags(b)}${brokenHtml}${kvs(rows)}${histHtml(b)}${actionHtml(b)}${reno}${protectHtml(b)}
+    h+=`<div class="sec" data-k="b" data-sum="${sumLine(b)}"><h3>${t.icon} ${b.name||t.name}</h3><div class="sub">${st?st.name:"без вулиці"}${b.hn?", "+b.hn:""}${b.sub?" · "+b.sub:""}${b.name?" · "+t.name:""}</div>${effectTags(b)}${b.lm?`<div class="tag y" style="display:inline-block;margin:4px 0">⭐ Пам'ятка: ${esc2(b.lm)}</div>`:""}${brokenHtml}${kvs(rows)}${histHtml(b)}${actionHtml(b)}${reno}${protectHtml(b)}
       ${b.special?'<div class="hint">Купуйте будинки в пунктирному колі — дохід зростатиме.</div>':""}</div>`;
   }
   if(st){
