@@ -3461,6 +3461,9 @@ adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner=
 advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
   wAct("w_ad",{p_street:st.id},d=>{ G.ads=G.ads||[]; G.ads.push({street:st.id,who:"p",until:d.until}); toast("📣 Реклама на "+st.name+": +50% доходу ваших будівель до дня "+d.until+" (за "+money$(d.cost)+")"); }); };
 shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=>{ o.shield=d.until; toast("🛡️ Охорона до дня "+d.until+": "+objTitle(o)+" (за "+money$(d.cost)+")"); }); };
+// ⏱️ синя смужка під шапкою = скільки минуло поточного ігрового дня (за серверним часом світу; тест: 1 день = 1 година)
+setInterval(()=>{ if(!WORLD.t0||WORLD.paused) return; const el=(Date.now()-WORLD.t0)/1000; dayProgress=(el%WORLD.dayLen)/WORLD.dayLen;
+  const dn=Math.floor(el/WORLD.dayLen)+1; if(G&&dn>G.day&&!WORLD.dayPull){ WORLD.dayPull=1; setTimeout(()=>{ WORLD.dayPull=0; wPullMe(); },70000); } },1000);
 // 📖 глави сюжету: прогрес зберігається на сервері, щоб «Главу завершено» не показувало після кожного оновлення
 { const _cc=chapterCheck; chapterCheck=function(){ if(!G) return; const before=G.chap||0; _cc(); if(WORLD.ready&&(G.chap||0)>before) SB.rpc("w_chap",{p_n:G.chap}); }; }
 // 🏅 досягнення: умову перевіряє сервер, нагорода — лише з сервера й лише один раз
@@ -3515,7 +3518,8 @@ async function wFetchAll(table,cols){ const out=[]; for(let i=0;;i+=1000){ const
 async function wPullMe(){
   const {data}=await SB.from("w_players").select("money,income_day,inc_detail,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,licences,start_city,buyer,uah").eq("uid",ME.id).maybeSingle();
   if(data&&G){ G.money.p=+data.money; WORLD.inc=data; wBrig(data.brig); wBank(data); Object.assign(WORLD.me||(WORLD.me={}),data); wBuyerSync(data.buyer); refresh(); }
-  const w=await SB.from("w_world").select("day,hour,paused").eq("id",1).maybeSingle();
+  const w=await SB.from("w_world").select("day,hour,paused,started_at,day_len_sec").eq("id",1).maybeSingle();
+  if(w.data){ WORLD.t0=Date.parse(w.data.started_at); WORLD.dayLen=+w.data.day_len_sec||3600; }
   if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; await wEvents(); await wQuests(); lastInc=computeIncome(); refresh(); } WORLD.paused=w.data.paused; paintWorldBadge(); }
 }
 // події світу (свята) — щоб дохід у браузері збігався із серверним
@@ -3529,7 +3533,8 @@ async function wLoadAll(){
   WORLD.ready=false;
   const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
   const own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
-  const wd=(await SB.from("w_world").select("day,hour,paused").eq("id",1).maybeSingle()).data||{day:1};
+  const wd=(await SB.from("w_world").select("day,hour,paused,started_at,day_len_sec").eq("id",1).maybeSingle()).data||{day:1};
+  WORLD.t0=Date.parse(wd.started_at)||null; WORLD.dayLen=+wd.day_len_sec||3600;
   const me0=players.find(p=>p.uid===ME.id); WORLD.me=me0; WORLD.city=me0?me0.start_city:0;
   WORLD.cities=(await SB.rpc("w_city_stats")).data||[];
   let mine=me0?[...(me0.licences||[WORLD.city])]:[WORLD.city];
