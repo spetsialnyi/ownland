@@ -192,6 +192,8 @@ header .speed::before{content:"ТЕСТ: швидкість";font-size:10px;colo
 .legend .pi{min-width:0;flex:1}
   .ach .ic{font-size:24px;width:32px;text-align:center}
   #bMenu{display:none}
+  .unlNew{animation:unlP 1s ease-in-out 5;box-shadow:0 0 0 2px #f5c542}
+  @keyframes unlP{50%{box-shadow:0 0 12px 4px #f5c542}}
   #menu{position:fixed;top:62px;right:8px;z-index:12;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:none;min-width:210px}
   #menu.show{display:block}
   #menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:10px 12px;font-size:15px;border-radius:8px;cursor:pointer}
@@ -247,12 +249,22 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
     #hLvlNext{display:none}
     #dayStat small{display:none}
     #dayStat b{font-size:12.5px;font-weight:600;color:#56616e}
-    #hLvl{font-size:12.5px}
+    #hLvl{font-size:12.5px;display:block;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #dayStat{margin-right:10px!important}
+    #cloudSt{right:-11px!important;font-size:10px!important}
+    header .stat{min-width:0}
+    #incStat{margin-left:4px}
     .lvl{padding:4px 6px}
     .toast{font-size:12.5px;padding:6px 10px}
     #tut{bottom:auto;top:70px}
     .card{padding:16px}
     .card table{font-size:12.5px}
+    .card table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+    .card th,.card td{padding:5px 4px}
+    .card td[style*="width:90px"]{width:44px!important}
+    .card h2{font-size:19px}
+    .card .btn{white-space:normal;max-width:100%}
+    .cityTbl th{font-size:11px}
   }
 .logo.logoF{display:flex}
 @media (max-width:760px){
@@ -404,8 +416,8 @@ function brigadeDaily(k,c){ let t=0; for(const i of CT[c].blds){ const b=B[i]; i
 const brigadeHire = (k,c) => Math.max(20,Math.round(brigadeDaily(k,c)*BRIGADE_HIRE_DAYS));
 const LEVELS = [   // 12 рівнів (узгоджено 25.11, 22:10). Пороги — за статками (гроші + майно − борг)
   {n:1,  name:"Орендар",     worth:0,       perks:"Купівля будівель · ⬆️ апгрейди будівель (коли маєте 6+ будівель)"},
-  {n:2,  name:"Господар",    worth:500,     perks:"📣 Реклама на вулиці"},
-  {n:3,  name:"Власник",     worth:2000,    perks:"Вулиці · гуртова купівля на вулиці (+20%)"},
+  {n:2,  name:"Господар",    worth:500,     perks:"📣 Реклама на вулиці · 🔓 Банк і Досягнення"},
+  {n:3,  name:"Власник",     worth:2000,    perks:"Вулиці · гуртова купівля на вулиці (+20%) · 🔓 Статистика і Рейтинг"},
   {n:4,  name:"Підприємець", worth:6000,    perks:"Кредит до 75% статків · 🔍 ріелтор у Банку"},
   {n:5,  name:"Девелопер",   worth:18000,    perks:"Спецбудівлі"},
   {n:6,  name:"Інвестор",    worth:50000,   perks:"⬆️ Гуртовий апгрейд у картках вулиці, району й міста (+20%)"},
@@ -904,7 +916,7 @@ function incomeBreakdown(){
 function paintIncome(){
   const el=document.getElementById("hInc"), up=document.getElementById("hIncUp"), dn=document.getElementById("hIncDn"); if(!el) return;
   const sp=incSplit, p=Math.round(sp.pos), n=Math.round(sp.neg);
-  el.textContent=money$(sp.std||lastInc.p);
+  el.textContent=moneyH(sp.std||lastInc.p);
   up.style.display=p>=1?"":"none"; up.textContent="+"+money$(p);
   dn.style.display=n<=-1?"":"none"; dn.textContent="−"+money$(-n);
   const sd=sp.det||{gross:0,upkeep:0,brigade:0,tax:0,loan:0};
@@ -920,7 +932,7 @@ function computeIncomeRaw(multi){
   lvCache=null; levelOf("p"); const M=MONO||(MONO=computeMono()); heatCache=inHeating(gameDate());   // монополії змінюються лише зі зміною власників (setOwner скидає MONO)
   const NV=multi?3:1, nS=ST.length, nD=DS.length, TL=nS+nD+CT.length+RG.length;
   const NO=ALL.length, OI={}; ALL.forEach((k,x)=>OI[k]=x);
-  const IA=new Float64Array(NO*3), UPK=new Float64Array(NO), CNT=new Float64Array(NO), BRG=new Float64Array(NO), tot=[0,0,0];
+  const NC=CT.length, LC=new Float64Array(NO*NC*3), IA=new Float64Array(NO*3), UPK=new Float64Array(NO), CNT=new Float64Array(NO), BRG=new Float64Array(NO), tot=[0,0,0];
   const bi=BI_BUF||(BI_BUF=new Float64Array(B_TOTAL));   // без fill: кожна ваша/ботова будівля нижче отримує своє значення (зламана — 0)
   if(!TS_BUF||TS_BUF.length<TL*3) TS_BUF=new Float64Array(TL*3);
   const T=TS_BUF; T.fill(0,0,TL*NV); const oD=nS, oC=nS+nD, oR=nS+nD+CT.length;
@@ -954,14 +966,14 @@ function computeIncomeRaw(multi){
     const quiet=!cityEv[b.city]&&!(evMarket&&b.type==="market");
     if(!brk){
       let em; if(evMode==="none") em=1; else if(quiet&&evMode==="all") em=(b.type==="flats"?heatF:1); else em=eventMult(b);
-      const v=F*em; bi[b.id]=v; IA[x]+=v; tot[0]+=v;
+      const v=F*em; bi[b.id]=v; IA[x]+=v; tot[0]+=v; LC[x*NC+b.city]+=v;
       if(st) T[b.street]+=v; T[oD+b.dist]+=v; T[oC+b.city]+=v; T[oR+reg]+=v; }
     if(multi){
       // варіант 1: стандартний — без подій і без поломок
-      IA[NO+x]+=F; tot[1]+=F; const o1=TL; if(st) T[o1+b.street]+=F; T[o1+oD+b.dist]+=F; T[o1+oC+b.city]+=F; T[o1+oR+reg]+=F;
+      IA[NO+x]+=F; tot[1]+=F; LC[NO*NC+x*NC+b.city]+=F; const o1=TL; if(st) T[o1+b.street]+=F; T[o1+oD+b.dist]+=F; T[o1+oC+b.city]+=F; T[o1+oR+reg]+=F;
       // варіант 2: лише події з плюсом, без поломок
       let ep=1; if(!evNone&&!quiet){ INC_MODE.ev="pos"; ep=eventMult(b); INC_MODE.ev=evMode; }
-      const v2=F*ep; IA[2*NO+x]+=v2; tot[2]+=v2; const o2=TL*2; if(st) T[o2+b.street]+=v2; T[o2+oD+b.dist]+=v2; T[o2+oC+b.city]+=v2; T[o2+oR+reg]+=v2; }
+      const v2=F*ep; IA[2*NO+x]+=v2; tot[2]+=v2; LC[2*NO*NC+x*NC+b.city]+=v2; const o2=TL*2; if(st) T[o2+b.street]+=v2; T[o2+oD+b.dist]+=v2; T[o2+oC+b.city]+=v2; T[o2+oR+reg]+=v2; }
   }
   const inc=[perOwner(0),perOwner(0),perOwner(0)]; for(let v=0;v<3;v++) ALL.forEach((k,x)=>inc[v][k]=IA[v*NO+x]);
   const upk=perOwner(0), cnt=perOwner(0), brg=perOwner(0); ALL.forEach((k,x)=>{ upk[k]=UPK[x]; cnt[k]=CNT[x]; brg[k]=BRG[x]; });
@@ -979,10 +991,13 @@ function computeIncomeRaw(multi){
         INC_MODE.ev=keep[0]; INC_MODE.noBroken=keep[1];
         if(v1){ inc[1][b.owner]-=v1*RENT_K; inc[1][c.owner]+=v1*RENT_K; } if(v2){ inc[2][b.owner]-=v2*RENT_K; inc[2][c.owner]+=v2*RENT_K; } } } });
   heatCache=null;
-  const dets=[];
+  const dets=[], LE=new Float64Array(NO*NC);
+  ALL.forEach((k,x)=>{ for(let ci=0;ci<NC;ci++){ const s=cityShare(k,ci); if(s>LEAD_BR[0][0]) LE[x*NC+ci]=leadEff(s); } });
   for(let v=0;v<NV;v++){ const I=inc[v], det={};
-    for(const k of ALL){ const loan=G.loans[k]?G.loans[k].daily:0, upkeep=upk[k]*upkeepRate(cnt[k]), brigade=brg[k]*BRIGADE*brigadeDisc(k), tax=Math.max(0,I[k]-upkeep-brigade)*taxRate(k);
-      det[k]={gross:I[k],tax,loan,upkeep,brigade,count:cnt[k]}; I[k]-=tax+loan+upkeep+brigade; }
+    for(const k of ALL){ const loan=G.loans[k]?G.loans[k].daily:0, upkeep=upk[k]*upkeepRate(cnt[k]), brigade=brg[k]*BRIGADE*brigadeDisc(k);
+      let lead=0; const xo=OI[k]*NC, vo=v*NO*NC; for(let ci=0;ci<NC;ci++) if(LE[xo+ci]) lead+=LC[vo+xo+ci]*LE[xo+ci];
+      const tax=Math.max(0,I[k]-upkeep-brigade-lead)*taxRate(k);
+      det[k]={gross:I[k],tax,lead,loan,upkeep,brigade,count:cnt[k]}; I[k]-=tax+lead+loan+upkeep+brigade; }
     dets.push(det); }
   lastDetail=dets[0];
   LAST_MULTI=multi?{std:inc[1].p,pos:inc[2].p,stDet:{...dets[1].p},day:G.day}:null;
@@ -1260,13 +1275,19 @@ function eventTitle(e){
 
 /* 09.12: 🏆 рейтинг міста, 🥇 лідер тижня (лише відзнака, без грошей), 🎉 «Тиждень міста» — раз на 14 днів випадкове місто 7 днів має дохід будівель ×2 */
 function cityTop(ci){ const cc=CITY_CNT[ci]||{}; return Object.keys(cc).filter(k=>cc[k]>0).map(k=>[k,cc[k]]).sort((a,b)=>b[1]-a[1]); }
+/* 🏛️ Податок лідера міста (10.12, варіант А): прогресивно — ставка діє лише на частку понад поріг, тому покупка ніколи не зменшує дохід */
+const LEAD_BR=[[0.2,0],[0.4,0.1],[0.6,0.2],[1,0.3]];
+function leadEff(s){ let t=0,prev=0; for(const [hi,r] of LEAD_BR){ if(s<=prev) break; t+=(Math.min(s,hi)-prev)*r; prev=hi; } return s>0?t/s:0; }
+function cityShare(k,ci){ const cc=CITY_CNT[ci]; return cc&&cc[k]?cc[k]/(CT[ci].nb||CT[ci].blds.length||1):0; }
+function leadTaxHtml(c){ const s=cityShare("p",c.id), e=leadEff(s);
+  return `<div class="hint">🏛️ Податок лідера: ваша частка ${(s*100).toFixed(s<0.01?1:0)}% → ${e?(e*100).toFixed(1)+"% з доходу будівель міста":"не сплачуєте"}. До 20% будинків міста — 0%, на частину 20–40% — 10%, 40–60% — 20%, понад 60% — 30%.</div>`; }
 function cityRankHtml(c){ const top=cityTop(c.id); if(!top.length) return "";
   const tot=c.nb||1, wk=G.wk&&G.wk[c.id];
   const rows=top.slice(0,5).map(([k,n],i)=>`<tr${k==="p"?' style="background:#ecfdf5"':""}><td style="padding:3px 6px 3px 0">${["🥇","🥈","🥉"][i]||(i+1)}</td><td style="padding:3px 6px">${ownerHtml(k)}</td><td style="padding:3px 0;text-align:right;white-space:nowrap">${n.toLocaleString("uk-UA")} · ${(n/tot*100).toFixed(n/tot<0.01?1:0)}%</td></tr>`).join("");
   const me=top.findIndex(x=>x[0]==="p");
   return grp("c-rank","🏆 Рейтинг міста"+(me>=0?` · ви ${me+1}-й`:""),`<table style="width:100%;font-size:13px;border-collapse:collapse">${rows}</table>
     ${me>4?`<div class="hint">Ви: ${me+1}-е місце (${top[me][1].toLocaleString("uk-UA")} будівель)</div>`:""}
-    <div class="hint">${wk?`🥇 Лідер минулого тижня: ${OWN[wk.k]?OWN[wk.k].name.replace(" (бот)",""):"—"} (день ${wk.day}). `:""}Щотижня найбільший власник міста отримує відзнаку «Лідер тижня».</div>`); }
+    <div class="hint">${wk?`🥇 Лідер минулого тижня: ${OWN[wk.k]?OWN[wk.k].name.replace(" (бот)",""):"—"} (день ${wk.day}). `:""}Щотижня найбільший власник міста отримує відзнаку «Лідер тижня».</div>${leadTaxHtml(c)}`); }
 function weeklyLeaders(){ if(!G||G.day%7!==0) return; G.wk=G.wk||{}; G.wkWins=G.wkWins||{};
   for(const c of CT){ const top=cityTop(c.id); if(!top.length) continue; const k=top[0][0]; G.wk[c.id]={k,day:G.day}; G.wkWins[k]=(G.wkWins[k]||0)+1;
     if(k==="p"){ toast("🥇 Ви — лідер тижня в місті "+c.name+"!","gold"); newsLog("🥇 Ви — лідер тижня в місті "+c.name); }
@@ -1951,7 +1972,9 @@ function select(o){ const was=selected; selected=o; if(o&&typeof closeLegend==="
 /* ======================= ПАНЕЛЬ ======================= */
 const fmt=n=>{ n=+n; if(Math.abs(n)>=1000) return Math.round(n).toLocaleString("uk-UA"); return String(Math.round(n*10)/10); };
 const money$=n=>(n<0?"−$":"$")+fmt(Math.abs(n));
-const cash$=n=>(n<0?"−$":"$")+Math.abs(n).toLocaleString("uk-UA",{minimumFractionDigits:2,maximumFractionDigits:2});   // баланс: 2 знаки після коми
+const cash$=n=>(typeof isMobile==="function"&&isMobile()&&Math.abs(n)>=1e5)?moneyH(n):(n<0?"−$":"$")+Math.abs(n).toLocaleString("uk-UA",{minimumFractionDigits:2,maximumFractionDigits:2});   // баланс: 2 знаки після коми
+const moneyH=n=>{ const a=Math.abs(n); if(!(typeof isMobile==="function"&&isMobile())||a<1e5) return money$(n); const sg=n<0?"−$":"$";
+  return a>=1e9?sg+(a/1e9).toFixed(a<1e10?2:1).replace(".",",")+" млрд":a>=1e6?sg+(a/1e6).toFixed(a<1e7?2:1).replace(".",",")+" млн":sg+Math.round(a/1e3)+" тис"; };
 const ownerHtml=o=>o?`<a href="#" class="owner" data-prof="${o}" title="Профіль гравця" style="color:inherit;text-decoration:none;border-bottom:1px dashed #9aa5b4"><span class="dot" style="background:${OWN[o].stroke}"></span>${o==="p"?decoName("Ви"):OWN[o].name.replace(" (бот)","")}</a>`:`<span class="owner" style="color:#6b7785">Вільно</span>`;
 /* 09.12: 👤 профіль гравця — натисніть ім'я власника */
 function profDialog(k){ if(!G||!OWN[k]) return;
@@ -2300,8 +2323,8 @@ function refresh(){
   document.getElementById("hCash").className=G.money.p<0?"bad":"";
   paintIncome();
   document.getElementById("hDayL").textContent="День "+G.day;
-  document.getElementById("hDate").textContent=dateStr(gameDate()).replace(/ \d{4}$/,"");
-  const L=levelOf("p"); document.getElementById("hLvl").innerHTML=L.n+" · "+L.name;
+  { const gd=gameDate(); document.getElementById("hDate").textContent=isMobile()?String(gd.getDate()).padStart(2,"0")+"."+String(gd.getMonth()+1).padStart(2,"0"):dateStr(gd).replace(/ \d{4}$/,""); }
+  const L=levelOf("p"); document.getElementById("hLvl").innerHTML=L.n+" · "+L.name; try{ uiUnlock(L.n); }catch(e){}
   { const nx=LEVELS[L.n], w=worth("p"), pr=nx?Math.max(0,Math.min(1,(w-L.worth)/(nx.worth-L.worth))):1;
     document.getElementById("hLvlBar").style.width=(pr*100).toFixed(1)+"%";
     document.getElementById("hLvlNext").textContent=nx?"· до «"+nx.name+"» "+Math.round(pr*100)+"%":"· максимум"; }
@@ -2715,6 +2738,7 @@ function help(){
    <li><b>⬆️ Апгрейд</b> — з самого початку, коли у вас ${RENO_MIN_OWNED}+ будівель: до 3 рівнів, кожен +20% доходу; коштують 50% / 70% / 100% ціни будівлі (будинок $10 → $5 / $7 / $10). Апгрейд підвищує й ціну перекупу. Зламану будівлю спершу треба відремонтувати. З рівня «Інвестор» — гуртовий апгрейд у картках вулиці, району й міста (+20%).</li>
    <li><b>Бусти</b>: 🛡️ охорона від перекупу на ${SHIELD_DAYS} днів (з «Олігарха» — 10) за 20% ціни, 📣 реклама (з рівня 2) на вулиці +50% на ${AD_DAYS} днів (коштує 2/3 очікуваної вигоди: витратили $100 — заробили ~$150), 🏦 кредит до 50% статків (з «Підприємця» — 75%, з «Банкіра» — 100%) на 10 днів (+10%), 30 (+25%), 50 (+40%), а з «Банкіра» — 100 днів (+60%); прострочка 7 днів = банк продає майно по 60% ціни, поки не покриє борг (і для гравця, і для ботів), 🔍 ріелтор у банку (з рівня 4).</li>
    <li><b>Податок на дохід</b> — % від чистого доходу (заробіток мінус утримання й бригада): 5%, з рівня «Мер» — 10%, з «Губернатора» — 15% (для всіх, і для ботів). Тому будь-яка вигідна покупка завжди збільшує ваш дохід.</li>
+   <li><b>🏛️ Податок лідера міста</b> — хто має велику частку будинків міста, віддає частину доходу цих будинків: на частину до 20% — 0%, 20–40% — 10%, 40–60% — 20%, понад 60% — 30%. Ставка діє лише на частину понад поріг, тож кожна покупка все одно збільшує дохід, але вигідніше розширюватися в нові міста.</li>
    <li><b>Ринок дорожчає</b>: що більше будівель продано в районі, то дорожчі решта вільних там — аж до ×3, коли район майже викуплено.</li>
    <li><b>Утримання</b> росте з розміром майна: перші 1000 будівель — 20% базового доходу кожної, з 1001-ї до 10 000-ї — 30%, понад 10 000 — 40%.</li>
    <li><b>Поломки</b>: щодня ~${BREAK_P*100}% будівель ламаються (сірі з 🔧) і не дають дохід; без бригади будинок сам відремонтується через ${SELF_REPAIR_DAYS} дні. Ремонт вручну — ${REPAIR_COST*100}% ціни, або 👷 <b>бригада</b> в Банку: ${BRIGADE*100}% базового доходу з кожної будівлі щодня, лагодить усе сама.</li>
@@ -2767,7 +2791,7 @@ function cityFillHtml(){
     const lic=licOf(k).map(c=>CT[c].name+(c===bc.city?" 🏠":"")).join(", ");
     return `<tr${G.out[k]?' style="opacity:.5"':""}><td><span class="sq" style="background:${OWN[k].fill}"></span>${OWN[k].name.replace(" (бот)","")}</td><td>${botMode(k).name}</td><td>${lic||"—"}</td><td>${G.out[k]?"вибув":per.length?per.map(([c,n])=>`${c.name} ${fmt(n)}`).join(" · "):"ще нічого"}</td></tr>`; }).join("");
   return `<div class="sec"><h3>📊 Заповнення міст</h3>${bars}</div>
-   <div class="sec"><button class="btn" data-openrank>🏆 Хто з ботів де грає, скільки заробляє — у «Рейтинг і суперники»</button></div>`;
+   ${uiOpen("bRank")?`<div class="sec"><button class="btn" data-openrank>🏆 Хто де грає й скільки заробляє — у «Рейтингу»</button></div>`:""}`;
 }
 function showCities(){
   const {r,rg,ua}=cityIncomes(), tot=r.reduce((t,x)=>t+x.inc,0)+rg.reduce((t,x)=>t+x,0)+ua;
@@ -2835,6 +2859,7 @@ document.getElementById("bMine").onclick=()=>{
       ${ln("Заробіток (будівлі, вулиці, райони, міста)",d.gross,"good")}
       ${ln("Утримання будівель",-d.upkeep,"bad")}
       ${d.brigade?ln("Ремонтна бригада",-d.brigade,"bad"):""}
+      ${d.lead?ln("🏛️ Податок лідера міста",-d.lead,"bad"):""}
       ${ln("Податок на дохід ("+Math.round(taxRate("p")*100)+"%)",-d.tax,"bad")}
       ${d.loan?ln("Платіж за кредит",-d.loan,"bad"):""}
       ${ln("Чистий дохід (стандартний)",ib.st,"",true)}
@@ -2864,6 +2889,7 @@ function showIncome(){
       ${ln("Заробіток (будівлі, вулиці, райони, міста)",d.gross,"good")}
       ${ln("Утримання будівель",-d.upkeep,"bad")}
       ${d.brigade?ln("Ремонтна бригада",-d.brigade,"bad"):""}
+      ${d.lead?ln("🏛️ Податок лідера міста",-d.lead,"bad"):""}
       ${ln("Податок на дохід ("+Math.round(taxRate("p")*100)+"%)",-d.tax,"bad")}
       ${d.loan?ln("Платіж за кредит",-d.loan,"bad"):""}
       ${ln("Чистий дохід (стандартний)",ib.st,"",true)}
@@ -2956,13 +2982,25 @@ document.getElementById("bBank").onclick=()=>{
   document.querySelectorAll("[data-dpall]").forEach(b=>b.onclick=()=>depMove(b.dataset.dpall,-depAcc("p")[b.dataset.dpall].bal));
 };
 
+/* ======================= ПОСТУПОВЕ ВІДКРИТТЯ МЕНЮ ======================= */
+const UNL=[["bBank",2,"🏦 Банк — кредит, депозити, бусти"],["bAch",2,"🏅 Досягнення"],["bStats",3,"📊 Статистика міста"],["bRank",3,"🏆 Рейтинг і суперники"]];
+function uiOpen(id){ return !G||!G.unl||!!G.unl[id]||!UNL.some(u=>u[0]===id); }
+function uiUnlock(n){
+  if(!G) return; const fresh=!G.unl; if(fresh) G.unl={};
+  for(const [id,lv,t] of UNL){ if(G.unl[id]) continue;
+    if(n>=lv||(fresh&&G.day>3)||(id==="bAch"&&Object.keys(G.ach||{}).length)||(id==="bBank"&&G.loans&&G.loans.p)){
+      G.unl[id]=1; if(!fresh){ toast("🔓 Відкрито: "+t,"gold"); const b=document.getElementById(id); if(b){ b.classList.add("unlNew"); setTimeout(()=>b.classList.remove("unlNew"),6000); } } } }
+  for(const [id] of UNL){ const on=!!G.unl[id]; const b=document.getElementById(id); if(b) b.style.display=on?"":"none";
+    document.querySelectorAll('#mnav [data-go="'+id+'"]').forEach(x=>x.style.display=on?"":"none"); }
+}
 /* ======================= МЕНЮ (телефон) ======================= */
 const menuEl=document.getElementById("menu");
 document.getElementById("bMenu").onclick=e=>{
   e.stopPropagation(); menuEl.style.right="8px";
   if(menuEl.classList.toggle("show")){
     const items=[["bMine","📋 Моє майно"],["bStats","📊 Статистика"],["bQuests","🎯 Завдання"],["bEvents","📰 Події"],["bBank","🏦 Банк і бусти"],["bAch","🏅 Досягнення"],["bRank","🏆 Рейтинг і суперники"],["bCity","🏙️ Міста"],["bLvl","⭐ Рівні"],["bHelp","❓ Правила"],["bTut","🎓 Навчання"],["bSnd",sndOn?"🔊 Звук: увімк.":"🔇 Звук: вимк."],["bNew","🔄 Нова гра"]];
-    if(isMobile()) for(let n=items.length-1;n>=0;n--) if(["bMine","bCity","bQuests","bBank"].includes(items[n][0])) items.splice(n,1);
+    if(isMobile()) for(let n=items.length-1;n>=0;n--) if(["bMine","bCity","bQuests"].includes(items[n][0])||(items[n][0]==="bBank"&&uiOpen("bBank"))) items.splice(n,1);
+    for(let n=items.length-1;n>=0;n--) if(!uiOpen(items[n][0])) items.splice(n,1);
     menuEl.innerHTML=items.map(([id,t])=>{ let extra=""; if(id==="bQuests"&&G){ const q=G.quests.filter(x=>!x.done).length; if(q) extra=` <span class="tag y">${q}</span>`; } if(id==="bEvents"&&G&&G.unseenNews) extra=` <span class="tag y">${G.unseenNews}</span>`; return `<button data-m="${id}">${t}${extra}</button>`; }).join("");
   }
 };
@@ -2977,7 +3015,7 @@ const TUT=[
   {text:"🎉 Перше майно твоє! Тепер дивись на <b>синю смужку вгорі</b> — це хід дня. Коли вона дійде до кінця, ти отримаєш дохід. Кнопки <b>▶1 ▶2 ▶3</b> прискорюють час, <b>⏸</b> — пауза.", next:true},
   {text:"🛣️ Купуй будинки на одній вулиці: якщо всі будівлі вулиці твої — це <b>монополія</b>: твої будинки тут +25%. Далі монополії району, міста, регіону й усієї України додають ще по +25%. Кнопка <b>«Купити вільні будівлі»</b> в картці вулиці купує їх гуртом.", next:true},
   {text:"📈 Що більші статки — то вищий <b>рівень</b> (угорі). Рівні відкривають вулиці, рекламу, спецбудівлі (школи, лікарні…), райони й усе місто.", next:true},
-  {text:"🧭 Корисні кнопки: <b>🎯 Завдання</b> — нагороди за цілі, <b>📰 Події</b> — свята й ремонти доріг, <b>📊 Статистика</b> — скільки шкіл тощо твої, <b>🏦 Банк</b> — кредит і ріелтор. На телефоні все це в меню <b>☰</b>.", next:true},
+  {text:"🧭 Корисні кнопки: <b>🎯 Завдання</b> — нагороди за цілі, <b>📰 Події</b> — свята й ремонти доріг, <b>🏦 Банк</b>, <b>📊 Статистика</b> і <b>🏆 Рейтинг</b> відкриються з наступними рівнями — гра підкаже 🔓. На телефоні все це в меню <b>☰</b>.", next:true},
   {text:"⚔️ Суперники теж купують і можуть перекуповувати твоє майно. Захищай важливе <b>🛡️ охороною</b> і стань <b>Мером</b>, щоб поглинути їх. Успіхів! 🍀", next:true, last:true},
 ];
 let tutI=-1, tutTimer=null;
