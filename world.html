@@ -3401,8 +3401,11 @@ async function wPullMe(){
   const {data}=await SB.from("w_players").select("money,income_day,inc_detail").eq("uid",ME.id).maybeSingle();
   if(data&&G){ G.money.p=+data.money; WORLD.inc=data; refresh(); }
   const w=await SB.from("w_world").select("day,hour,paused").eq("id",1).maybeSingle();
-  if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; } WORLD.paused=w.data.paused; paintWorldBadge(); }
+  if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; await wEvents(); lastInc=computeIncome(); refresh(); } WORLD.paused=w.data.paused; paintWorldBadge(); }
 }
+// події світу (свята) — щоб дохід у браузері збігався із серверним
+async function wEvents(){ const {data}=await SB.from("w_events").select("type,city,name,from_day,until_day"); if(!data||!G) return;
+  G.events=data.filter(e=>e.type==="holiday"&&G.day>=e.from_day&&G.day<=e.until_day&&CT[e.city]).map(e=>({type:"holiday",city:CT[e.city].name,village:null,name:e.name,until:e.until_day})); }
 async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=true; try{ await wLoadAll(); } finally{ WORLD.reloading=false; } }
 async function wLoadAll(){
   WORLD.ready=false;
@@ -3418,6 +3421,7 @@ async function wLoadAll(){
   others.forEach((p,i)=>{ const k="b"+i; WORLD.key[p.uid]=k; WORLD.uid[k]=p.uid; OWN[k].name=p.name; G.money[k]=+p.money; });
   const me=players.find(p=>p.uid===ME.id); if(me) G.money.p=+me.money;
   for(const r of own) wApply(r);
+  await wEvents();
   pvRebuild&&pvRebuild(); lvCache=null; MONO=null;
   curCity=WORLD.city; selected=null; renderPanel(); renderLegend(); lastInc=computeIncome(); refresh(); requestDraw();
   WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge();
@@ -3429,6 +3433,9 @@ function wSubscribe(){
     const o=wObj(r.obj); const before=o&&o.owner;
     wApply(r); lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw();
     if(o&&before==="p"&&r.owner&&r.owner!==ME.id){ const t="⚠️ "+(OWN[WORLD.key[r.owner]]||{name:"Гравець"}).name+" перекупив у вас "+objTitle(o); toast(t,"bad"); newsLog(t); sfx("lost"); fxAt(o,"#db4437"); wPullMe(); }
+  }).on("postgres_changes",{event:"INSERT",schema:"public",table:"w_news"},p=>{
+    const r=p.new; if(!r||(r.uid&&r.uid!==ME.id)||/перекупив ваш/.test(r.text)) return; newsLog(r.text); toast(r.text,r.uid?"bad":"gold");
+    if(/Тиждень міста/.test(r.text)) wEvents().then(()=>{ lastInc=computeIncome(); refresh(); });
   }).subscribe();
 }
 function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el){ el=document.createElement("div"); el.id="worldBadge";
