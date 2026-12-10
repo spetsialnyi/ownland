@@ -3359,7 +3359,7 @@ botsAct=function(){}; botLoans=function(){}; questCheck=function(){}; updateQues
 tick=function(){ G.dayLog={buys:[]}; lastInc=computeIncome(); refresh(); };
 setInterval(()=>{ if(WORLD.ready&&document.visibilityState==="visible"){ try{ achCheck(); chapterCheck(); }catch(e){} } },15000);
 newGameDialog=function(){ toast("🌍 У спільному світі гра одна на всіх — нову почати не можна","bad"); };
-for(const [f,t] of [["shield","Охорона"],["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
+for(const [f,t] of [["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
   ["bulkUp","Гуртові апгрейди"],["mayorAct","Влада міста"],["decree","Указ"],["skupka","Скупка"],["absorb","Поглинання"],
   ["shopDialog","Магазин"]])
   if(typeof window[f]==="function") window[f]=function(){ wSoon(t); };
@@ -3446,6 +3446,11 @@ const W_NOLIC=20;
   el.insertAdjacentHTML("afterbegin",`<div class="sec" style="background:#fff8e1;border-radius:10px;padding:8px 10px"><b>📜 Без дозволу в місті ${esc(CT[ci].name)}</b><br>Ваших будинків тут: <b>${n} з ${W_NOLIC}</b>. Вулиці, райони й місто — лише з дозволом.<div class="row" style="margin-top:6px"><button class="btn on" data-wlic="${ci}">📜 Купити дозвіл — ${money$(wLicCost("p",ci))}</button></div></div>`);
   const bt=el.querySelector("[data-wlic]"); if(bt) bt.onclick=()=>buyLic("p",ci);
   }catch(e){} }; }
+// 📣 реклама на вулиці й 🛡️ охорона — на сервері
+adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner==="p"&&b.main<0) t+=b.inc0*(1+0.2*(b.rl||0)); } return Math.max(10,Math.round(t*0.5*5/1.5)); };
+advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
+  wAct("w_ad",{p_street:st.id},d=>{ G.ads=G.ads||[]; G.ads.push({street:st.id,who:"p",until:d.until}); toast("📣 Реклама на "+st.name+": +50% доходу ваших будівель до дня "+d.until+" (за "+money$(d.cost)+")"); }); };
+shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=>{ o.shield=d.until; toast("🛡️ Охорона до дня "+d.until+": "+objTitle(o)+" (за "+money$(d.cost)+")"); }); };
 // 🏅 досягнення: умову перевіряє сервер, нагорода — лише з сервера й лише один раз
 const W_ACH_TRY={}; for(const id of ["alone","absorb","west","center","east","south","ukraine","crimea","rent","fine","conf","decree"]) W_ACH_TRY[id]=1;   // у спільному світі поки недоступні
 achCheck=function(){ if(!G||!WORLD.ready) return; G.ach=G.ach||{};
@@ -3503,6 +3508,7 @@ async function wPullMe(){
 }
 // події світу (свята) — щоб дохід у браузері збігався із серверним
 async function wEvents(){ const {data}=await SB.from("w_events").select("type,city,name,from_day,until_day"); if(!data||!G) return;
+  try{ const ads=(await SB.from("w_ads").select("street,uid,until_day")).data||[]; G.ads=ads.filter(a=>a.until_day>=G.day).map(a=>({street:a.street,who:a.uid===ME.id?"p":WORLD.key[a.uid],until:a.until_day})).filter(a=>a.who); }catch(e){}
   G.events=data.filter(e=>e.type==="holiday"&&G.day>=e.from_day&&G.day<=e.until_day&&CT[e.city]).map(e=>({type:"holiday",city:CT[e.city].name,village:null,name:e.name,until:e.until_day})); }
 async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=true; try{ await wLoadAll(); } finally{ WORLD.reloading=false; } }
 async function wLoadAll(){
