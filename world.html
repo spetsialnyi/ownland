@@ -3355,8 +3355,9 @@ const wObj=k=>{ const t=k[0], n=+k.slice(2); const o=t==="b"?B[n]:t==="s"?ST[n]:
 const wSoon=what=>toast("🌍 "+what+" у спільному світі з'явиться згодом","bad");
 // вимикаємо все, що в одиночній грі рахувалось у браузері
 save=function(){}; cloudPush=async function(){}; checkLock=async function(){}; lockHere=function(){};
-botsAct=function(){}; botLoans=function(){}; questCheck=function(){}; updateQuests=function(){};
+botsAct=function(){}; botLoans=function(){}; questCheck=function(){}; updateQuests=function(){}; questOnBuy=function(){}; questDone=function(){};
 tick=function(){ G.dayLog={buys:[]}; lastInc=computeIncome(); refresh(); };
+setInterval(()=>{ if(WORLD.ready&&document.visibilityState==="visible"){ try{ achCheck(); chapterCheck(); }catch(e){} } },15000);
 newGameDialog=function(){ toast("🌍 У спільному світі гра одна на всіх — нову почати не можна","bad"); };
 for(const [f,t] of [["shield","Охорона"],["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
   ["bulkUp","Гуртові апгрейди"],["mayorAct","Влада міста"],["decree","Указ"],["skupka","Скупка"],["absorb","Поглинання"],
@@ -3445,6 +3446,46 @@ const W_NOLIC=20;
   el.insertAdjacentHTML("afterbegin",`<div class="sec" style="background:#fff8e1;border-radius:10px;padding:8px 10px"><b>📜 Без дозволу в місті ${esc(CT[ci].name)}</b><br>Ваших будинків тут: <b>${n} з ${W_NOLIC}</b>. Вулиці, райони й місто — лише з дозволом.<div class="row" style="margin-top:6px"><button class="btn on" data-wlic="${ci}">📜 Купити дозвіл — ${money$(wLicCost("p",ci))}</button></div></div>`);
   const bt=el.querySelector("[data-wlic]"); if(bt) bt.onclick=()=>buyLic("p",ci);
   }catch(e){} }; }
+// 🏅 досягнення: умову перевіряє сервер, нагорода — лише з сервера й лише один раз
+const W_ACH_TRY={}; for(const id of ["alone","absorb","west","center","east","south","ukraine","crimea","rent","fine","conf","decree"]) W_ACH_TRY[id]=1;   // у спільному світі поки недоступні
+achCheck=function(){ if(!G||!WORLD.ready) return; G.ach=G.ach||{};
+  for(const a of ACH){ if(G.ach[a.id]||W_ACH_TRY[a.id]) continue; let ok=false; try{ ok=a.ok(); }catch(e){} if(!ok) continue;
+    W_ACH_TRY[a.id]=1;
+    SB.rpc("w_ach",{p_id:a.id}).then(({data,error})=>{ if(error||!data) { setTimeout(()=>delete W_ACH_TRY[a.id],60000); return; }
+      if(data.ok||data.already){ G.ach[a.id]=G.day; if(data.ok){ if(data.money!=null) G.money.p=+data.money; sfx("ach"); toast("🏅 Досягнення: "+a.ic+" "+a.name+(data.reward?" · нагорода "+money$(data.reward):""),"gold"); refresh(); } }
+      else setTimeout(()=>delete W_ACH_TRY[a.id],60000); }); } };
+// 🎯 завдання — з сервера (сервер їх видає, рахує прогрес і платить нагороду)
+async function wQuests(){ if(!G) return; const {data}=await SB.from("w_quests").select("id,type,params,text,reward,until_day,progress,done").eq("uid",ME.id);
+  G.quests=(data||[]).filter(q=>!q.done&&q.until_day>=G.day).map(q=>({id:q.id,v:2,type:q.type,text:q.text,reward:+q.reward,until:q.until_day,progress:q.progress,n:q.params&&q.params.n,dist:q.params&&q.params.dist}));
+  if(typeof updateBadges==="function") updateBadges(); }
+// 🏆 рейтинг, 👤 профіль, 📜 історія — з сервера
+const wCityName=c=>(CT[c]&&CT[c].name)||"—";
+async function wRating(){ const {data,error}=await SB.rpc("w_ratings"); if(error){ toast("❌ "+wErr(error),"bad"); return; }
+  const kOf=u=>u===ME.id?"p":WORLD.key[u];
+  modal(`<h2>🏆 Рейтинг гравців</h2><p class="hint">Спільний світ · день ${G.day} · гравців: ${data.length}. Статки = гроші + депозити + майно − борги.</p>
+   <table class="rankTbl" style="width:100%;font-size:13px;border-collapse:collapse"><tr style="text-align:left;color:#6b7785"><th>#</th><th>Гравець</th><th>Рів.</th><th>Статки</th><th>Дохід/д</th><th>🏠</th><th>🛣️/📍/🏙️</th><th>🥇</th></tr>
+   ${data.map((r,i)=>{ const k=kOf(r.uid), me=r.uid===ME.id; return `<tr style="border-top:1px solid #eee${me?";background:#eef8f0;font-weight:700":""}"><td>${i+1}</td>
+     <td><a href="#" data-prof="${k||""}" style="color:${k&&OWN[k]?OWN[k].stroke:"#333"}">${esc(r.name)}${me?" (ви)":""}</a><div class="hint">${wCityName(r.home_city)}</div></td>
+     <td>${r.level}</td><td>${money$(+r.worth)}</td><td>${money$(+r.income)}</td><td>${(+r.b).toLocaleString("uk")}</td><td>${r.s}/${r.d}/${r.c}</td><td>${r.wk||""}</td></tr>`; }).join("")}</table>
+   <div class="row"><button class="btn" data-close>Закрити</button></div>`); }
+document.getElementById("bRank").onclick=wRating;
+profDialog=async function(k){ const uid=k==="p"?ME.id:WORLD.uid[k]; if(!uid) return;
+  const {data:d,error}=await SB.rpc("w_profile",{p_uid:uid}); if(error||!d){ toast("❌ "+wErr(error||"немає даних"),"bad"); return; }
+  const row=(a,b)=>`<tr><td style="padding:4px 8px 4px 0;color:#6b7785">${a}</td><td style="padding:4px 0;font-weight:600">${b}</td></tr>`;
+  const L=LEVELS[(d.level||1)-1]||LEVELS[0];
+  modal(`<h2>👤 ${esc(d.name)}${uid===ME.id?" (ви)":""}</h2><table>
+    ${row("Рівень",d.level+" · "+L.name)}${row("Місце в рейтингу",d.rank+" з "+d.players)}${row("Статки",money$(+d.worth))}${row("Дохід",money$(+d.income)+" / день")}
+    ${row("Будівлі",(+d.b).toLocaleString("uk"))}${row("Вулиці / райони / міста",d.s+" / "+d.d+" / "+d.c)}
+    ${row("Рідне місто",wCityName(d.home_city))}${row("Дозволи",(d.licences||[]).map(wCityName).join(", ")||"—")}
+    ${row("Де найбільше майна",(d.cities||[]).map(x=>wCityName(x.city)+" "+x.n).join(" · ")||"—")}
+    ${row("Перекупив у інших",d.took)}${row("Перекупили в нього",d.lost)}${d.wk?row("🥇 Лідер тижня",d.wk+" раз(и)"):""}${row("У світі з дня",d.joined)}</table>
+    <div class="row"><button class="btn" data-close>Закрити</button></div>`); };
+WORLD.hc={};
+histHtml=function(o){ if(!o||!WORLD.ready) return ""; const key=wKey(o), H=WORLD.hc[key];
+  if(H===undefined){ WORLD.hc[key]=null; SB.rpc("w_hist_of",{p_obj:key}).then(({data})=>{ WORLD.hc[key]=data||[]; if(selected===o) renderPanel(); }); return ""; }
+  if(!H||!H.length) return o.tk?`<div class="hint">📜 Перекуповували ${o.tk} раз(и)</div>`:"";
+  const rec=Math.max(...H.map(h=>+h.price||0));
+  return grp("hist-"+o.kind,"📜 Історія · перекупів: "+(o.tk||0),`<table style="width:100%;font-size:12.5px">${H.map(h=>`<tr><td>день ${h.day}</td><td>${h.from_name?esc(h.from_name)+" → ":""}<b>${esc(h.to_name||"—")}</b></td><td style="text-align:right">${money$(+h.price)}</td></tr>`).join("")}</table><div class="hint">🏆 Рекорд ціни: ${money$(rec)}</div>`); };
 function wBrig(arr){ G.brigade=G.brigade||{}; G.brigade.p={}; (arr||[]).forEach(c=>G.brigade.p[c]=true); }
 // застосувати рядок w_own до карти
 function wApply(r){
@@ -3458,7 +3499,7 @@ async function wPullMe(){
   const {data}=await SB.from("w_players").select("money,income_day,inc_detail,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,licences,start_city,buyer,uah").eq("uid",ME.id).maybeSingle();
   if(data&&G){ G.money.p=+data.money; WORLD.inc=data; wBrig(data.brig); wBank(data); Object.assign(WORLD.me||(WORLD.me={}),data); wBuyerSync(data.buyer); refresh(); }
   const w=await SB.from("w_world").select("day,hour,paused").eq("id",1).maybeSingle();
-  if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; await wEvents(); lastInc=computeIncome(); refresh(); } WORLD.paused=w.data.paused; paintWorldBadge(); }
+  if(w.data&&G){ if(w.data.day!==G.day){ G.day=w.data.day; lvCache=null; await wEvents(); await wQuests(); lastInc=computeIncome(); refresh(); } WORLD.paused=w.data.paused; paintWorldBadge(); }
 }
 // події світу (свята) — щоб дохід у браузері збігався із серверним
 async function wEvents(){ const {data}=await SB.from("w_events").select("type,city,name,from_day,until_day"); if(!data||!G) return;
@@ -3466,7 +3507,7 @@ async function wEvents(){ const {data}=await SB.from("w_events").select("type,ci
 async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=true; try{ await wLoadAll(); } finally{ WORLD.reloading=false; } }
 async function wLoadAll(){
   WORLD.ready=false;
-  const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah");
+  const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
   const own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
   const wd=(await SB.from("w_world").select("day,hour,paused").eq("id",1).maybeSingle()).data||{day:1};
   const me0=players.find(p=>p.uid===ME.id); WORLD.me=me0; WORLD.city=me0?me0.start_city:0;
@@ -3483,8 +3524,11 @@ async function wLoadAll(){
   G.day=wd.day; G.dailyDate=todayStr(); G.lic={p:WORLD.cities.map(c=>c.id)};   // купувати будинки можна в усіх містах світу (без дозволу — до 20), справжні дозволи — WORLD.lic
   WORLD.key={}; WORLD.uid={p:ME.id};
   others.forEach((p,i)=>{ const k="b"+i; WORLD.key[p.uid]=k; WORLD.uid[k]=p.uid; OWN[k].name=p.name; G.money[k]=+p.money; G.lic[k]=p.licences||[p.start_city]; });
-  const me=me0; if(me){ G.money.p=+me.money; wBrig(me.brig); wBank(me); wBuyerSync(me.buyer); }
+  const me=me0; if(me){ G.money.p=+me.money; wBrig(me.brig); wBank(me); wBuyerSync(me.buyer);
+    const dd=me.data||{}; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; }
+  try{ await SB.rpc("w_quests_now"); }catch(e){} await wQuests();
   for(const r of own) wApply(r);
+  G.stats.bought=Math.max(G.stats.bought||0,countOwned("p")); G.stats.maxRl=null;
   await wEvents();
   pvRebuild&&pvRebuild(); lvCache=null; MONO=null;
   if(!(WORLD.keepCity!=null&&LOADED.has(WORLD.keepCity))) curCity=WORLD.city; else curCity=WORLD.keepCity; WORLD.keepCity=null; selected=null; renderPanel(); renderLegend(); lastInc=computeIncome(); refresh(); requestDraw();
@@ -3495,10 +3539,12 @@ function wSubscribe(){
   WORLD.chan=SB.channel("world").on("postgres_changes",{event:"*",schema:"public",table:"w_own"},p=>{
     if(!WORLD.ready) return; const r=p.eventType==="DELETE"?{obj:p.old.obj,owner:null}:p.new;
     const o=wObj(r.obj); const before=o&&o.owner;
-    wApply(r); lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw();
+    wApply(r); if(WORLD.hc) delete WORLD.hc[r.obj]; lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw();
     if(o&&before==="p"&&r.owner&&r.owner!==ME.id){ const t="⚠️ "+(OWN[WORLD.key[r.owner]]||{name:"Гравець"}).name+" перекупив у вас "+objTitle(o); toast(t,"bad"); newsLog(t); sfx("lost"); fxAt(o,"#db4437"); wPullMe(); }
+  }).on("postgres_changes",{event:"*",schema:"public",table:"w_quests"},p=>{ wQuests(); 
   }).on("postgres_changes",{event:"INSERT",schema:"public",table:"w_news"},p=>{
     const r=p.new; if(!r||(r.uid&&r.uid!==ME.id)||/перекупив ваш/.test(r.text)) return; newsLog(r.text); toast(r.text,r.uid?"bad":"gold");
+    if(/Завдання виконано/.test(r.text)){ sfx("ach"); wPullMe(); }
     if(/Тиждень міста/.test(r.text)) wEvents().then(()=>{ lastInc=computeIncome(); refresh(); });
   }).subscribe();
 }
