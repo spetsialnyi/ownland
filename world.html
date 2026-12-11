@@ -3430,17 +3430,18 @@ buyerDialog=function(){ const b=(WORLD.me&&WORLD.me.buyer)||{}, act=(+b.until||0
   const r=(n,v,t)=>`<label style="display:block;margin:3px 0"><input type="radio" name="${n}" value="${v}" ${(b[n]||(n==="mode"?"b":"cheap"))===v?"checked":""}> ${t}</label>`;
   const c=(n,t)=>`<label style="display:block;margin:3px 0"><input type="checkbox" id="by_${n}" ${b[n]?"checked":""}> ${t}</label>`;
   modal(`<h2>🤖 Скупник</h2>
-    <p>${act?`Працює до <b>${untilTxt(b.until)}</b> · ${b.on!==false?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · уже купив: <b>${b.bought||0}</b>`:"Не підключений"}</p>
+    <p>${act?`Працює до <b>${untilTxt(b.until)}</b> · ${b.on!==false?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · уже купив: <b>${b.bought||0}</b>${b.auto?" · 🔁 автопродовження":""}`:"Не підключений"}</p>
     <p class="hint">Працює на сервері <b>24/7 — навіть коли гра закрита</b>. Щохвилини (кожну ігрову годину) купує на всі вільні гроші вільні об'єкти у вашому рідному місті <b>${CT[WORLD.me.start_city]?CT[WORLD.me.start_city].name:""}</b>. Не бере кредитів, не перекуповує, не знімає депозити; якщо є кредит — лишає суму на завтрашній платіж.</p>
     <div class="sec"><b>Що купувати</b>${r("mode","b","🏠 Звичайні будинки")}${r("mode","sp","⭐ Спецбудівлі (з 5 рівня)")}${r("mode","all","Усе підряд")}</div>
     <div class="sec"><b>Порядок</b>${r("order","cheap","Від найдешевших")}${r("order","exp","Від найдорожчих, на які вистачає")}</div>
     <div class="sec"><b>Також купувати</b>${c("st","Вулиці (з 3 рівня)")}${c("ds","Райони (з 7 рівня)")}${c("ct","Місто (з 9 рівня)")}</div>
-    <p class="hint">Тестовий гаманець: <b>${uah.toLocaleString("uk")} ₴</b></p>
-    <div class="row">${act?`<button class="btn" id="byPause">${b.on!==false?"⏸ Пауза":"▶️ Увімкнути"}</button><button class="btn on" id="bySave">💾 Зберегти</button>`:`<button class="btn on" id="byBuy">🤖 Підключити на 30 днів — 199 ₴</button>`}<button class="btn" data-close>Закрити</button></div>`);
+    <div class="sec">${c("auto","🔁 Продовжувати автоматично — коли термін закінчиться, з гаманця знімається 199 ₴ і Скупник працює ще 30 днів без перерви")}</div>
+    <p class="hint">Тестовий гаманець: <b>${uah.toLocaleString("uk")} ₴</b>${act?` · можна оплатити наперед, до 90 днів (дні додаються до кінця поточного терміну)`:""}</p>
+    <div class="row">${act?`<button class="btn on" id="byBuy">➕ Продовжити на 30 днів — 199 ₴</button><button class="btn" id="byPause">${b.on!==false?"⏸ Пауза":"▶️ Увімкнути"}</button><button class="btn on" id="bySave">💾 Зберегти</button>`:`<button class="btn on" id="byBuy">🤖 Підключити на 30 днів — 199 ₴</button>`}<button class="btn" data-close>Закрити</button></div>`);
   const sets=()=>({mode:(document.querySelector("input[name=mode]:checked")||{}).value,order:(document.querySelector("input[name=order]:checked")||{}).value,
-    st:document.getElementById("by_st").checked,ds:document.getElementById("by_ds").checked,ct:document.getElementById("by_ct").checked});
+    auto:document.getElementById("by_auto").checked,st:document.getElementById("by_st").checked,ds:document.getElementById("by_ds").checked,ct:document.getElementById("by_ct").checked});
   const go=(set,act2,msg)=>wAct("w_buyer",{p_set:set,p_activate:act2},d=>{ WORLD.me.buyer=d.buyer; WORLD.me.uah=d.uah; wBuyerSync(d.buyer); toast(msg,"gold"); renderPanel(); buyerDialog(); });
-  const e1=document.getElementById("byBuy"); if(e1) e1.onclick=()=>go(sets(),true,"🤖 Скупник підключено на 30 днів");
+  const e1=document.getElementById("byBuy"); if(e1) e1.onclick=()=>go(sets(),true,act?"➕ Скупника продовжено на 30 днів":"🤖 Скупник підключено на 30 днів");
   const e2=document.getElementById("bySave"); if(e2) e2.onclick=()=>go(sets(),false,"💾 Налаштування Скупника збережено");
   const e3=document.getElementById("byPause"); if(e3) e3.onclick=()=>go({on:!(b.on!==false)},false,b.on!==false?"⏸ Скупник на паузі":"▶️ Скупник увімкнено"); };
 // місто відкрили вперше — довантажуємо власників у ньому
