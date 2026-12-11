@@ -1755,7 +1755,7 @@ function historyHtml(){
     <div style="font-weight:600;font-size:13px;margin-top:8px">Ваш дохід за день</div>${lineChart(si,{h:130})}</div>`;
 }
 let hourDone=0;   // скільки годин поточної доби вже нараховано
-function creditHours(upTo){   // нараховує години від hourDone до upTo: кожна — рівно 1/24 добового доходу (точно, без округлення)
+function creditHours(upTo){ if(window.WORLD_MODE) return;   // нараховує години від hourDone до upTo: кожна — рівно 1/24 добового доходу (точно, без округлення)
   if(!G||upTo<=hourDone) return; const n=upTo-hourDone; hourDone=upTo;
   const inc=computeIncomeCached();
   for(const k in inc) G.money[k]+=(inc[k]+((lastDetail[k]&&lastDetail[k].loan)||0))*n/24;
@@ -3591,7 +3591,7 @@ function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el
     document.body.appendChild(el); }
   el.textContent="🌍 Спільний світ · тест · гравців: "+(Object.keys(WORLD.key).length+1)+(WORLD.paused?" · ⏸ час зупинено":""); }
 startForUser=async function(){
-  AUTH_GATE=false; closeModal(true); cloudStatus("🌍","Спільний світ");
+  AUTH_GATE=false; closeModal(true); setSpeed(0); cloudStatus("🌍","Спільний світ");
   const ex=await SB.from("w_players").select("uid").eq("uid",ME.id).maybeSingle();
   if(!ex.data){ const city=await wChooseCity(); if(city==null) return; WORLD.city=city; }
   const r=await SB.rpc("w_join",{p_name:ME.name||"Гравець",p_city:WORLD.city});
