@@ -760,6 +760,7 @@ const ALLOBJ = () => ALLARR || (ALLARR=[...LIST,...ST.filter(Boolean),...DS.filt
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
 function gameDate(d){ const t=new Date(G.start); t.setDate(t.getDate()+(d??G.day)-1); return t; }
 const dateStr=t=>t.getDate()+" "+MONTHS[t.getMonth()]+" "+t.getFullYear();
+function untilTxt(last){ const t=gameDate(last); return t.getDate()+" "+MONTHS[t.getMonth()]+" включно"+(window.untilReal?window.untilReal(last):""); }
 function inHeating(t){ const md=(t.getMonth()+1)*100+t.getDate(); return md>=HEAT.from[0]*100+HEAT.from[1] || md<HEAT.to[0]*100+HEAT.to[1]; }
 function todaysHolidays(){ const t=gameDate(); return HOLIDAYS.filter(h=>{ const d=holidayDate(h,t.getFullYear()); return d.getMonth()===t.getMonth()&&d.getDate()===t.getDate(); }); }
 
@@ -775,7 +776,7 @@ function canBuyKind(k,o){
   if(o.kind==="u"){ if(G&&G.lic&&licOf(k).length<CT.length) return "Уся Україна — потрібні дозволи в усіх "+CT.length+" містах"; }
   if(o.kind==="c"&&!o.owner&&boughtShare(o)<=CITY_MIN_BOUGHT) return `Місто можна купити, коли куплено понад ${CITY_MIN_BOUGHT*100}% його будинків (зараз ${Math.floor(boughtShare(o)*100)}%)`;
   else { const c=o.kind==="c"?o.id:o.city; if(c!=null&&!hasLic(k,c)) return "Немає дозволу на бізнес у місті "+CT[c].name;
-    const ins=G&&G.inspect&&G.inspect[k]; if(c!=null&&ins&&ins.city===c&&ins.until>=G.day) return "🔎 Перевірка бізнесу в місті "+CT[c].name+" до дня "+ins.until; }
+    const ins=G&&G.inspect&&G.inspect[k]; if(c!=null&&ins&&ins.city===c&&ins.until>=G.day) return "🔎 Перевірка бізнесу в місті "+CT[c].name+" до "+untilTxt(ins.until); }
   if(o.kind==="s" && L<LV.street) return "Вулиці відкриваються на "+lvName(LV.street);
   if(o.kind==="b" && o.special && L<LV.special) return "Спецбудівлі відкриваються на "+lvName(LV.special);
   if(o.kind==="d" && L<LV.dist) return "Райони відкриваються на "+lvName(LV.dist);
@@ -1041,7 +1042,7 @@ function setOwner(o,who){ OWNVER++; if(o.broken) BRK_OPEN=null; lvCache=null; MO
 function buy(who,o){
   if(o.owner===who) return false;
   const lock=canBuyKind(who,o); if(lock){ if(who==="p") toast("🔒 "+lock,"bad"); return false; }
-  if(o.owner && o.shield>G.day){ if(who==="p") toast("🛡️ Об'єкт під охороною до дня "+o.shield,"bad"); return false; }
+  if(o.owner && o.shield>G.day){ if(who==="p") toast("🛡️ Об'єкт під охороною до "+untilTxt(o.shield-1),"bad"); return false; }
   const cost=costFor(o);
   if(G.money[who]<cost){ if(who==="p") toast("Не вистачає коштів: потрібно "+money$(cost),"bad"); return false; }
   G.money[who]-=cost;
@@ -1071,7 +1072,7 @@ function cityNameOf(o){ const c=objCity(o); return c!=null?CT[c].name:(o.kind===
 function inViewCity(o){ const c=objCity(o); return c==null||c===curCity; }
 function sell(o){
   if(o.owner!=="p") return;
-  if(o.paid>0){ toast("💳 Оплачений статус не можна продати — він діє до дня "+o.paid,"bad"); return; }
+  if(o.paid>0){ toast("💳 Оплачений статус не можна продати — він діє до "+untilTxt(o.paid-1),"bad"); return; }
   const v=curPrice(o)*RESALE; G.money.p+=v; setOwner(o,null); o.tk=0; o.bt=0; o.shield=0;
   toast("Продано: "+objTitle(o)+" за "+money$(v)); sfx("sell"); fxAt(o,"#4285f4","+"+money$(v)); afterChange();
 }
@@ -1168,7 +1169,7 @@ function mayorHtml(c){
   const m=mayorState(c.id), riv=rivalsIn(c.id), bots=Object.keys(riv).sort((a,b)=>riv[b]-riv[a]), rd=rentPerDay(c.id);
   const sel=`<select id="mayorBot" class="btn" style="padding:4px">${bots.map(k=>`<option value="${k}" ${k===mayorPick?"selected":""}>${OWN[k].name.replace(" (бот)","")} (~${money$(riv[k])}/д)</option>`).join("")}</select>`;
   let h=`<div class="mayor"><div class="hint">Автоматично: дозвіл для конкурентів тут ×2, ваші об'єкти тут на 25% дорожчі для перекупу.</div>`;
-  h+= m.rentUntil>=G.day?`<div class="good">🏛️ Рента 10% діє до дня ${m.rentUntil} (≈ +${money$(rd)}/день)</div>`
+  h+= m.rentUntil>=G.day?`<div class="good">🏛️ Рента 10% діє до ${untilTxt(m.rentUntil)} (≈ +${money$(rd)}/день)</div>`
      : rd<1?`<div class="hint">🏛️ Рента: у місті поки немає чужих будинків.</div>`
      : MAYOR.rent.days.map((d,i)=>{ const c$=Math.max(50,Math.round(rd*MAYOR.rent.k[i])); return `<button class="act boost" data-act="mRent" data-id="${c.id}" data-d="${i}" ${G.money.p<c$?"disabled":""}>🏛️ Рента 10% на ${d} днів (≈ +${money$(rd*d)}) — ${money$(c$)}</button>`; }).join("");
   if(bots.length){
@@ -1199,7 +1200,7 @@ function confPrice(st){ return confItems(st).reduce((t,o)=>t+effBase(o),0); }
 const mayorBot = () => { const el=document.getElementById("mayorBot"); return el?el.value:null; };
 function mayorAct(act,id,btn){
   if(act==="mRent"){ const c=CT[id], m=mayorState(id), i=+btn.dataset.d, rd=rentPerDay(id), cost=Math.max(50,Math.round(rd*MAYOR.rent.k[i])); if(c.owner!=="p"||G.money.p<cost) return;
-    G.money.p-=cost; m.rentUntil=G.day+MAYOR.rent.days[i]; G.stats.rents=(G.stats.rents||0)+1; toast(`🏛️ Міська рента 10% у місті ${c.name} на ${MAYOR.rent.days[i]} днів`,"gold"); newsLog(`🏛️ Мер міста ${c.name} запровадив ренту 10% для чужих будинків (до дня ${m.rentUntil})`); }
+    G.money.p-=cost; m.rentUntil=G.day+MAYOR.rent.days[i]; G.stats.rents=(G.stats.rents||0)+1; toast(`🏛️ Міська рента 10% у місті ${c.name} на ${MAYOR.rent.days[i]} днів`,"gold"); newsLog(`🏛️ Мер міста ${c.name} запровадив ренту 10% для чужих будинків (до ${untilTxt(m.rentUntil)})`); }
   if(act==="mFine"){ const c=CT[id], m=mayorState(id), k=mayorBot(); if(!k||cdLeft(m,"fineAt",MAYOR.fine.cd)) return; const sum=Math.min(Math.max(0,G.money[k]),Math.round((rivalsIn(id)[k]||0)*MAYOR.fine.k));
     G.money[k]-=sum; G.money.p+=sum; m.fineAt=G.day; G.stats.fines=(G.stats.fines||0)+1; const t=`💸 Мер міста ${c.name} оштрафував ${OWN[k].name.replace(" (бот)","")} на ${money$(sum)}`; toast(t,"gold"); newsLog(t); }
   if(act==="mInspect"){ const c=CT[id], m=mayorState(id), k=mayorBot(); if(!k||cdLeft(m,"inspectAt",MAYOR.inspect.cd)) return; const cost=Math.max(100,Math.round((rivalsIn(id)[k]||0)*MAYOR.inspect.k)); if(G.money.p<cost){ toast("Не вистачає коштів: "+money$(cost),"bad"); return; }
@@ -1308,7 +1309,7 @@ function seasonEvent(){ if(!G) return; if(!G.sev) G.sev={next:G.day+3};
   if(G.day<G.sev.next) return;
   const pick=CT[Math.floor(Math.random()*CT.length)]; const name="Тиждень міста "+pick.name;
   G.events.push({type:"holiday",city:pick.name,village:null,name,until:G.day+6}); G.sev={next:G.day+14,city:pick.id};
-  toast("🎉 "+name+": 7 днів дохід будівель міста ×2!","gold"); newsLog("🎉 "+name+": до дня "+(G.day+6)+" дохід будівель міста ×2"); }
+  toast("🎉 "+name+": 7 днів дохід будівель міста ×2!","gold"); newsLog("🎉 "+name+": до "+untilTxt(G.day+6)+" дохід будівель міста ×2"); }
 function updateEvents(){
   G.events=G.events.filter(e=>e.until>=G.day);
   G.ads=G.ads.filter(a=>a.until>=G.day);
@@ -2018,19 +2019,19 @@ document.addEventListener("click",e=>{ const a=e.target.closest("[data-prof]"); 
 
 const PAID_PRICE={d:499,c:999,u:1999}, PAID_DAYS=10;
 function paidHtml(o){ const pr=PAID_PRICE[o.kind]; if(!pr||!G) return "";
-  if(o.paid>G.day&&o.owner==="p") return `<div class="paidBox">💳 Статус оплачено: захист до дня ${o.paid}, потім територія стане нічиєю.</div>`;
+  if(o.paid>G.day&&o.owner==="p") return `<div class="paidBox">💳 Статус оплачено: захист до ${untilTxt(o.paid-1)}, потім територія стане нічиєю.</div>`;
   if(o.owner==="p") return "";
-  if(o.owner&&o.shield>G.day) return `<div class="paidBox"><button class="act" disabled>💳 Під захистом до дня ${o.shield}</button></div>`;
+  if(o.owner&&o.shield>G.day) return `<div class="paidBox"><button class="act" disabled>💳 Під захистом до ${untilTxt(o.shield-1)}</button></div>`;
   const comp=o.owner?` ${OWN[o.owner].name} отримає ${money$(costFor(o)*takeoverShare(o.owner))} компенсації.`:"";
   return `<div class="paidBox"><button class="act paid" data-act="paidbuy" data-k="${o.kind}" data-id="${o.id}">💳 Статус на ${PAID_DAYS} днів — ${pr} ₴</button><div class="hint">За реальні гроші (у тесті — тестові ₴): ${PAID_DAYS} днів ніхто не перекупить, потім територія стає нічиєю. Не додається до статків і не піднімає рівень — рівень росте лише від доходу, який вона принесе.${comp}</div></div>`; }
 function paidBuy(o){ const pr=PAID_PRICE[o.kind]; if(!pr) return; const w=WAL();
-  if(o.owner&&o.owner!=="p"&&o.shield>G.day) return toast("🛡️ Під захистом до дня "+o.shield,"bad");
+  if(o.owner&&o.owner!=="p"&&o.shield>G.day) return toast("🛡️ Під захистом до "+untilTxt(o.shield-1),"bad");
   if(w.uah<pr) return toast("Недостатньо гривень у гаманці","bad");
   const prev=o.owner; if(prev){ const comp=costFor(o)*takeoverShare(prev); G.money[prev]+=comp; o.tk++; if(prev!=="p") toast(OWN[prev].name+" отримав компенсацію "+money$(comp)); }
   w.uah-=pr; w.log.push({id:"paid_"+o.kind,amount:pr,at:Date.now()}); walSave(w);
   setOwner(o,"p"); o.shield=G.day+PAID_DAYS; o.paid=G.day+PAID_DAYS; G.paidList=G.paidList||[]; G.paidList.push([o.kind,o.id]);
   sfx("territory"); fxAt(o,"#f4b400","👑 "+objTitle(o)); confetti(150);
-  toast("💳 "+objTitle(o)+" ваш на "+PAID_DAYS+" днів (до дня "+o.paid+") — оплачено "+pr+" ₴","gold"); newsLog("💳 Статус: "+objTitle(o)+" до дня "+o.paid); afterChange(); }
+  toast("💳 "+objTitle(o)+" ваш на "+PAID_DAYS+" днів (до "+untilTxt(o.paid-1)+") — оплачено "+pr+" ₴","gold"); newsLog("💳 Статус: "+objTitle(o)+" до "+untilTxt(o.paid-1)); afterChange(); }
 function paidVal(k){ if(!G||!G.paidList) return 0; let v=0; for(const [kd,id] of G.paidList){ const o=objBy(kd,id); if(o&&o.owner===k&&o.paid>0) v+=curPrice(o); } return v; }
 
 /* ===== 🤖 Скупник (06.12, рішення власника): 199 ₴ / 30 днів, з 1 рівня.
@@ -2097,15 +2098,15 @@ let buyerKey=-1;
   return r; }; })();
 function buyerHtml(){ const S=G&&G.buyer, act=buyerActive();
   return `<div class="sec"><h3>🤖 Скупник</h3>
-   ${act?`<p>Працює до <b>дня ${S.until}</b> · ${S.on?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · ${S.mode==="b"?"будинки":S.mode==="sp"?"спецбудівлі":"все підряд"}, ${S.order==="asc"?"від найдешевших":"від найдорожчих"}</p>
-     <p class="hint">Місто: ${CT[buyerHome()].name} · усього куплено: ${S.tot.n} на ${money$(S.tot.sum)}${buyerFree()?"":" · <b>усе куплено — відпочиває</b>"}</p>`
+   ${act?`<p>Працює до <b>${untilTxt(S.until-1)}</b> · ${S.on?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · ${S.mode==="b"?"будинки":S.mode==="sp"?"спецбудівлі":"все підряд"}, ${S.order==="asc"?"від найдешевших":"від найдорожчих"}</p>
+     <p class="hint">Місто: ${CT[buyerHome()].name} · усього куплено: ${S.tot.n}${S.tot.sum?" на "+money$(S.tot.sum):""}${buyerFree()?"":" · <b>усе куплено — відпочиває</b>"}</p>`
    :`<p class="hint">Щогодини перевіряє гроші й купує вільні будинки у вашому рідному місті за вашими налаштуваннями (у тесті — поки гра відкрита; у спільному світі — і коли гра закрита). Не бере кредитів, не перекуповує, не знімає депозити. ${BUYER_PRICE} ₴ / ${BUYER_DAYS} днів.</p>`}
    <div class="row"><button class="btn on" data-buyer="open">${act?"⚙️ Налаштування":"🤖 Підключити"}</button></div></div>`; }
 function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL(), free=buyerFree();
   const rad=(name,val,cur,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="${name}" value="${val}" ${val===cur?"checked":""}> ${label}</label>`;
   const chk=(id,on,label)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="${id}" ${on?"checked":""}> ${label}</label>`;
   modal(`<h2>🤖 Скупник</h2>
-   ${act?`<p>Працює до <b>дня ${S.until}</b>. Сьогодні куплено: ${S.today&&S.today.day===G.day?S.today.n:0}, усього: ${S.tot.n} на ${money$(S.tot.sum)}.</p>`
+   ${act?`<p>Працює до <b>${untilTxt(S.until-1)}</b>. Сьогодні куплено: ${S.today&&S.today.day===G.day?S.today.n:0}, усього: ${S.tot.n}${S.tot.sum?" на "+money$(S.tot.sum):""}.</p>`
         :`<p>Щогодини перевіряє гроші й купує вільні об'єкти <b>на всі гроші</b>.<br><span class="hint">У тесті працює, поки гра відкрита; у спільному світі — і коли гра закрита.</span><br><span class="hint">Не бере кредитів, не перекуповує, не знімає депозити. Якщо є кредит — лишає гроші на завтрашній платіж.</span></p>`}
    <div class="row"><button class="btn on" id="byBuy" ${free?"":"disabled"}>${act?"Продовжити":"Підключити"} на ${BUYER_DAYS} днів — ${BUYER_PRICE} ₴</button>${act?`<button class="btn" id="byOn">${S.on?"⏸ Пауза":"▶️ Увімкнути"}</button>`:""}</div>
    <p class="hint">У гаманці: ${uah(w.uah)} (тест: гривні не справжні)</p>
@@ -2123,7 +2124,7 @@ function buyerDialog(){ const S=buyerS(), act=buyerActive(), w=WAL(), free=buyer
   document.querySelectorAll("#mCard input").forEach(i=>i.onchange=saveSet);
   $("byBuy").onclick=()=>{ if(!buyerFree()) return toast("У вашому місті вже все куплено — Скупнику нема що купувати","bad"); const w2=WAL(); if(w2.uah<BUYER_PRICE) return toast("Не вистачає коштів у гаманці","bad");
     w2.uah-=BUYER_PRICE; (w2.log=w2.log||[]).push({t:Date.now(),what:"🤖 Скупник "+BUYER_DAYS+" днів",uah:-BUYER_PRICE}); walSave(w2);
-    S.until=Math.max(S.until||0,G.day)+BUYER_DAYS; S.on=true; saveSet(); toast("🤖 Скупник працює до дня "+S.until,"gold"); buyerDialog(); };
+    S.until=Math.max(S.until||0,G.day)+BUYER_DAYS; S.on=true; saveSet(); toast("🤖 Скупник працює до "+untilTxt(S.until-1),"gold"); buyerDialog(); };
   if($("byOn")) $("byOn").onclick=()=>{ S.on=!S.on; save(); renderPanel(); buyerDialog(); };
   const c=document.querySelector("[data-close]"); if(c) c.onclick=closeModal; }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-buyer]"); if(b) buyerDialog(); });
@@ -2136,13 +2137,13 @@ function paidExpire(){ if(!G||!G.paidList||!G.paidList.length) return;
 function actionHtml(o){ return paidHtml(o)+actionHtml0(o); }
 function actionHtml0(o){
   if(o.owner==="p"){
-    if(o.paid>0) return `<div class="row2"><button class="act sell" disabled>💳 Оплачений статус до дня ${o.paid} — продати не можна</button></div>`;
+    if(o.paid>0) return `<div class="row2"><button class="act sell" disabled>💳 Оплачений статус до ${untilTxt(o.paid-1)} — продати не можна</button></div>`;
     let h=`<div class="row2"><button class="act sell" data-act="sell" data-k="${o.kind}" data-id="${o.id}">Продати ${money$(curPrice(o)*RESALE)}</button>`;
-    if(maxLimit()) h+=o.shield>G.day?`<button class="act boost" disabled>🛡️ до дня ${o.shield}</button>`:`<button class="act boost" data-act="shield" data-k="${o.kind}" data-id="${o.id}">🛡️ Охорона ${money$(shieldCost(o))}</button>`;
+    if(maxLimit()) h+=o.shield>G.day?`<button class="act boost" disabled>🛡️ до ${untilTxt(o.shield-1)}</button>`:`<button class="act boost" data-act="shield" data-k="${o.kind}" data-id="${o.id}">🛡️ Охорона ${money$(shieldCost(o))}</button>`;
     return h+"</div>";
   }
   const lock=canBuyKind("p",o); if(lock){ const c=o.kind==="c"?o.id:o.city; if(o.kind!=="r"&&c!=null&&!hasLic("p",c)) return licHtml(CT[c]); return `<button class="act buy" disabled>🔒 ${lock}</button>`; }
-  if(o.owner && o.shield>G.day) return `<button class="act buy" disabled>🛡️ Під охороною до дня ${o.shield}</button>`;
+  if(o.owner && o.shield>G.day) return `<button class="act buy" disabled>🛡️ Під охороною до ${untilTxt(o.shield-1)}</button>`;
   const c=costFor(o); let h=`<button class="act buy" data-act="buy" data-k="${o.kind}" data-id="${o.id}" ${G.money.p<c?"disabled":""}>${o.owner?"Перекупити":"Купити"} за ${money$(c)}</button>`;
   if(o.kind!=="b") h+=`<div class="hint">Ціна ×${terrMult(o).toFixed(2)}: тут куплено ${Math.round(boughtShare(o)*100)}% будинків (усе куплено — ×${1+TERR_MARKET_K}).</div>`;
   if(o.owner) h+=`<div class="hint">Перекуп №${o.tk+1}: +50% від початкової ціни. ${OWN[o.owner].name} отримає ${Math.round(takeoverShare(o.owner)*100)}%.</div>`;
@@ -2167,7 +2168,7 @@ function effectTags(b){
     if((ch.n||b.owner==="p"||!b.owner)&&(pLv()>=LV.street||ch.n)){ const parts=[];   // 03.12: для новачків (до рівня 3) ланцюжок не показуємо if(ch.st) parts.push(mk(ch.s,"вулиця")); parts.push(mk(ch.d,"район"),mk(ch.c,"місто"),mk(ch.g,RG[CT[b.city].reg].short),mk(ch.u,"Україна"));
       t.push(`<span class="tag ${ch.n?"g":""}">🎩 ${b.owner&&b.owner!=="p"?OWN[b.owner].name+": ":!b.owner?"Якщо купите: ":""}${parts.join(" · ")} → ×${(1+MONO_BONUS*ch.n).toFixed(2)}</span>`); } }
   if(s){
-    G.ads.filter(a=>a.street===s.id).forEach(a=>t.push(`<span class="tag y">📣 Реклама (${OWN[a.who].name}) до дня ${a.until}</span>`)); }
+    G.ads.filter(a=>a.street===s.id).forEach(a=>t.push(`<span class="tag y">📣 Реклама (${OWN[a.who].name}) до ${untilTxt(a.until)}</span>`)); }
   G.events.forEach(e=>{
     if(e.type==="road"&&e.street===b.street) t.push(`<span class="tag r">🚧 Ремонт дороги −30%</span>`);
     if(e.type==="pipe"&&e.dist===b.dist) t.push(`<span class="tag r">💧 Прорив труби −20%</span>`);
@@ -3423,12 +3424,13 @@ buyLic=function(k,c){ if(k!=="p") return false;
   WORLD.keepCity=curCity; wAct("w_lic",{p_city:c},async d=>{ toast("📜 Дозвіл на бізнес у місті "+CT[c].name+" за "+money$(d.cost)+" — тепер тут можна купувати","gold"); await wReloadPlayers(); }); return false; };
 // 🤖 Скупник — працює на сервері 24/7
 buyerRun=function(){};
+window.untilReal=function(last){ if(!WORLD.t0) return ""; const e=new Date(WORLD.t0+last*WORLD.dayLen*1000), n=new Date(), p=x=>String(x).padStart(2,"0"), hm=p(e.getHours())+":"+p(e.getMinutes()); if(e<=n) return ""; const dd=Math.round((new Date(e.getFullYear(),e.getMonth(),e.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5); return " (реально — "+(dd===0?"сьогодні до "+hm:dd===1?"завтра до "+hm:"до "+p(e.getDate())+"."+p(e.getMonth()+1)+" "+hm)+")"; };
 function wBuyerSync(b){ if(!G) return; G.buyer=b?{until:(+b.until||0)+1,on:b.on!==false,mode:b.mode||"b",order:b.order==="exp"?"desc":"asc",s:!!b.st,d:!!b.ds,c:!!b.ct,cities:[],tot:{n:+b.bought||0,sum:0},today:{day:0,n:0,sum:0}}:null; }
 buyerDialog=function(){ const b=(WORLD.me&&WORLD.me.buyer)||{}, act=(+b.until||0)>=G.day, uah=+(WORLD.me&&WORLD.me.uah||0);
   const r=(n,v,t)=>`<label style="display:block;margin:3px 0"><input type="radio" name="${n}" value="${v}" ${(b[n]||(n==="mode"?"b":"cheap"))===v?"checked":""}> ${t}</label>`;
   const c=(n,t)=>`<label style="display:block;margin:3px 0"><input type="checkbox" id="by_${n}" ${b[n]?"checked":""}> ${t}</label>`;
   modal(`<h2>🤖 Скупник</h2>
-    <p>${act?`Працює до <b>дня ${b.until}</b> · ${b.on!==false?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · уже купив: <b>${b.bought||0}</b>`:"Не підключений"}</p>
+    <p>${act?`Працює до <b>${untilTxt(b.until)}</b> · ${b.on!==false?"<b class='good'>увімкнено</b>":"<b class='bad'>на паузі</b>"} · уже купив: <b>${b.bought||0}</b>`:"Не підключений"}</p>
     <p class="hint">Працює на сервері <b>24/7 — навіть коли гра закрита</b>. Щохвилини (кожну ігрову годину) купує на всі вільні гроші вільні об'єкти у вашому рідному місті <b>${CT[WORLD.me.start_city]?CT[WORLD.me.start_city].name:""}</b>. Не бере кредитів, не перекуповує, не знімає депозити; якщо є кредит — лишає суму на завтрашній платіж.</p>
     <div class="sec"><b>Що купувати</b>${r("mode","b","🏠 Звичайні будинки")}${r("mode","sp","⭐ Спецбудівлі (з 5 рівня)")}${r("mode","all","Усе підряд")}</div>
     <div class="sec"><b>Порядок</b>${r("order","cheap","Від найдешевших")}${r("order","exp","Від найдорожчих, на які вистачає")}</div>
@@ -3455,18 +3457,18 @@ const W_NOLIC=20;
 // 🏛️ влада міста у спільному світі: лише рента 10% і Указ (штраф, перевірка, ремонт дороги, конфіскація — вимкнені, рішення 10.12)
 mayorHtml=function(c){ if(c.owner!=="p") return ""; const m=mayorState(c.id), rd=rentPerDay(c.id);
   let h=`<div class="mayor"><div class="hint">Автоматично: дозвіл для конкурентів тут ×2, ваші об'єкти тут на 25% дорожчі для перекупу.</div>`;
-  h+= m.rentUntil>=G.day?`<div class="good">🏛️ Рента 10% діє до дня ${m.rentUntil} (≈ +${money$(rd)}/день)</div>`
+  h+= m.rentUntil>=G.day?`<div class="good">🏛️ Рента 10% діє до ${untilTxt(m.rentUntil)} (≈ +${money$(rd)}/день)</div>`
      : rd<1?`<div class="hint">🏛️ Рента: у місті поки немає чужих будинків.</div>`
      : MAYOR.rent.days.map((d,i)=>{ const c$=Math.max(50,Math.round(rd*MAYOR.rent.k[i])); return `<button class="act boost" data-act="mRent" data-id="${c.id}" data-d="${i}" ${G.money.p<c$?"disabled":""}>🏛️ Рента 10% на ${d} днів — ${money$(c$)} (≈ +${money$(rd)}/день)</button>`; }).join("");
   return h+`<div class="hint">Штрафи, перевірки, ремонт доріг і конфіскація у спільному світі вимкнені — щоб не цькувати живих гравців.</div></div>`; };
 mayorAct=function(act,id,btn){ if(act!=="mRent"){ wSoon("Цей інструмент мера"); return; }
-  wAct("w_rent",{p_city:id,p_opt:+btn.dataset.d},d=>{ mayorState(id).rentUntil=d.until; toast("🏛️ Міська рента 10% у місті "+CT[id].name+" до дня "+d.until+" (за "+money$(d.cost)+")","gold"); }); };
+  wAct("w_rent",{p_city:id,p_opt:+btn.dataset.d},d=>{ mayorState(id).rentUntil=d.until; toast("🏛️ Міська рента 10% у місті "+CT[id].name+" до "+untilTxt(d.until)+" (за "+money$(d.cost)+")","gold"); }); };
 decree=function(c){ if(pLv()<LV.decree) return; wAct("w_decree",{},d=>{ G.decreeLast=G.day; toast("📜 Указ: завтра свято в місті "+d.cities+" — дохід усіх будівель ×2","gold"); wEvents(); }); };
 // 📣 реклама на вулиці й 🛡️ охорона — на сервері
 adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner==="p"&&b.main<0) t+=b.inc0*(1+0.2*(b.rl||0)); } return Math.max(10,Math.round(t*0.5*5/1.5)); };
 advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
-  wAct("w_ad",{p_street:st.id},d=>{ G.ads=G.ads||[]; G.ads.push({street:st.id,who:"p",until:d.until}); toast("📣 Реклама на "+st.name+": +50% доходу ваших будівель до дня "+d.until+" (за "+money$(d.cost)+")"); }); };
-shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=>{ o.shield=d.until; toast("🛡️ Охорона до дня "+d.until+": "+objTitle(o)+" (за "+money$(d.cost)+")"); }); };
+  wAct("w_ad",{p_street:st.id},d=>{ G.ads=G.ads||[]; G.ads.push({street:st.id,who:"p",until:d.until}); toast("📣 Реклама на "+st.name+": +50% доходу ваших будівель до "+untilTxt(d.until)+" (за "+money$(d.cost)+")"); }); };
+shield=function(o){ if(o.owner!=="p") return; wAct("w_shield",{p_obj:wKey(o)},d=>{ o.shield=d.until; toast("🛡️ Охорона до "+untilTxt(d.until-1)+": "+objTitle(o)+" (за "+money$(d.cost)+")"); }); };
 // ⏱️ синя смужка під шапкою = скільки минуло поточного ігрового дня (за серверним часом світу; тест: 1 день = 1 година)
 setInterval(()=>{ if(!WORLD.t0||WORLD.paused) return; const el=(Date.now()-WORLD.t0)/1000; dayProgress=(el%WORLD.dayLen)/WORLD.dayLen;
   const dn=Math.floor(el/WORLD.dayLen)+1; if(G&&dn>G.day&&!WORLD.dayPull){ WORLD.dayPull=1; setTimeout(()=>{ WORLD.dayPull=0; wPullMe(); },70000); } },1000);
