@@ -3077,22 +3077,29 @@ document.getElementById("tutSkip").onclick=endTutorial;
 /* ======================= 🎮 ДЕМО (12.12): відкриті лише Тернопіль, Львів і Київ ======================= */
 const DEMO_NAMES=["Тернопіль","Львів","Київ"];
 const DEMO=new Set(CT.filter(c=>DEMO_NAMES.includes(c.name)).map(c=>c.id));
-// вхід у демо: лише ім'я, без пошти
+// вхід у демо: ім'я + пошта (для запрошення в онлайн-гру); пошта йде в Supabase (таблиця demo_leads, лише запис)
+function demoLead(){ const p=JSON.parse(localStorage.getItem(DEMO_PROF)||"null"); if(!p||!p.email) return;
+  fetch("https://sxirjyocvqebtjmicjyn.supabase.co/rest/v1/rpc/demo_signup",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_QPYnl-jmlfbX2IYEs3FHIw_5Yd2zzSe"},
+    body:JSON.stringify({p_email:p.email,p_name:p.name,p_city:(typeof G!=="undefined"&&G&&CT[G.startCity])?CT[G.startCity].name:null})}).catch(()=>{}); }
 const DEMO_PROF="ownland_demo_profile";
 getProfile=function(){ try{ return JSON.parse(localStorage.getItem(DEMO_PROF)||"null"); }catch(e){ return null; } };
 regDialog=function(next){ const p=getProfile()||{};
   modal(`<h2>🏠 OWNLAND · Володіння</h2>
    <p>Економічна гра на справжніх картах міст України. Купуйте будинки, вулиці й цілі міста, перекуповуйте у суперників.</p>
-   <p class="hint">Демо-версія: без реєстрації, прогрес зберігається в цьому браузері.</p>
+   <p class="hint">Демо-версія: прогрес зберігається в цьому браузері. Скоро відкриється <b>онлайн-гра зі справжніми суперниками</b> — надішлемо вам запрошення на пошту.</p>
    <label style="display:block;margin:10px 0 4px">Ваше ім'я в грі</label>
    <input id="rName" class="btn" style="width:100%;text-align:left" maxlength="20" value="${(p.name||"").replace(/"/g,"")}" placeholder="Наприклад, Іван">
-   <label style="display:flex;gap:8px;margin:12px 0;align-items:flex-start"><input type="checkbox" id="rOk" ${p.name?"checked":""}> <span>Мені є 16 років і я погоджуюсь із правилами гри</span></label>
+   <label style="display:block;margin:10px 0 4px">Ваша пошта (для запрошення в онлайн-гру)</label>
+   <input id="rMail" class="btn" style="width:100%;text-align:left" type="email" autocomplete="email" value="${(p.email||"").replace(/"/g,"")}" placeholder="name@gmail.com">
+   <label style="display:flex;gap:8px;margin:12px 0;align-items:flex-start"><input type="checkbox" id="rOk" ${p.name?"checked":""}> <span>Мені є 16 років, я погоджуюсь із правилами гри і на отримання запрошення та новин гри на пошту</span></label>
    <p id="rErr" class="bad" style="min-height:1em"></p>
    <div class="row"><button class="btn on" id="rGo">${p.name?"Зберегти":"▶ Грати"}</button></div>`);
   document.getElementById("rGo").onclick=()=>{ const name=document.getElementById("rName").value.trim(), er=document.getElementById("rErr");
+    const email=document.getElementById("rMail").value.trim().toLowerCase();
     if(name.length<2) return er.textContent="Ім'я — щонайменше 2 літери";
-    if(!document.getElementById("rOk").checked) return er.textContent="Потрібна згода з правилами";
-    localStorage.setItem(DEMO_PROF,JSON.stringify({name,at:Date.now()})); paintProfile(); closeModal(); toast("👤 Вітаємо, "+name+"!","gold"); if(next) next(); }; };
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return er.textContent="Перевірте пошту";
+    if(!document.getElementById("rOk").checked) return er.textContent="Потрібна згода";
+    localStorage.setItem(DEMO_PROF,JSON.stringify({name,email,at:Date.now()})); demoLead(); paintProfile(); closeModal(); toast("👤 Вітаємо, "+name+"!","gold"); if(next) next(); }; };
 function demoLock(ci){ modal(`<h2>🔒 ${CT[ci]?CT[ci].name:"Місто"}</h2>
   <p>У демо-версії відкриті 3 міста: <b>Тернопіль, Львів і Київ</b>.</p>
   <p>Решта міст України — у повній версії гри, яка скоро вийде. Новини — в TikTok <b>@ownland.game</b>.</p>
@@ -3110,6 +3117,7 @@ function demoLock(ci){ modal(`<h2>🔒 ${CT[ci]?CT[ci].name:"Місто"}</h2>
 { const _s=showCities; showCities=function(){ _s.apply(this,arguments);
     document.querySelectorAll(".cityTbl tr[data-city]").forEach(tr=>{ if(!DEMO.has(+tr.dataset.city)){ tr.style.opacity=.5; const b=tr.querySelector("td b"); if(b) b.textContent+=" 🔒"; } }); };
   document.getElementById("bCity").onclick=showCities; }
+setTimeout(()=>{ const p=getProfile(); if(p&&!p.email) regDialog(); else if(p) demoLead(); },6000);
 { const bd=document.createElement("div"); bd.id="demoBadge"; bd.textContent="🎮 ДЕМО · 3 міста";
   bd.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:5;pointer-events:none;white-space:nowrap;background:#1f3b57;color:#fff;border-radius:10px;padding:5px 10px;font:600 12px Segoe UI,Arial;box-shadow:0 2px 8px #0003;opacity:.9";
   document.body.appendChild(bd); }
