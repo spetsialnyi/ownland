@@ -3582,6 +3582,8 @@ async function wLoadAll(){
   const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
   const own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
   const wd=(await SB.from("w_world").select("day,hour,paused,started_at,day_len_sec").eq("id",1).maybeSingle()).data||{day:1};
+  { const {data:nw}=await SB.from("w_news").select("text,day,uid").or("uid.is.null,uid.eq."+ME.id).order("id",{ascending:false}).limit(40);
+    WORLD.news=(nw||[]).map(r=>({day:r.day,text:r.text})); }
   WORLD.t0=Date.parse(wd.started_at)||null; WORLD.dayLen=+wd.day_len_sec||3600;
   const me0=players.find(p=>p.uid===ME.id); WORLD.me=me0; WORLD.city=me0?me0.start_city:0;
   WORLD.cities=(await SB.rpc("w_city_stats")).data||[];
@@ -3637,6 +3639,9 @@ function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el
     el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:5;pointer-events:none;white-space:nowrap;background:#1f3b57;color:#fff;border-radius:10px;padding:6px 10px;font:600 12px Segoe UI,Arial;box-shadow:0 2px 8px #0003";
     document.body.appendChild(el); }
   el.textContent="🌍 Спільний світ · тест · гравців: "+(Object.keys(WORLD.key).length+1)+(WORLD.paused?" · ⏸ час зупинено":""); }
+// стрічка новин світу: лише з сервера + події цієї сесії (без старих записів з одиночної гри)
+{ const _nl=newsLog; newsLog=function(text){ if(WORLD.news) { WORLD.news.unshift({day:G.day,text}); WORLD.news=WORLD.news.slice(0,40); } return _nl.apply(this,arguments); };
+  const be=document.getElementById("bEvents"), _be=be.onclick; be.onclick=function(){ if(WORLD.news) G.news=WORLD.news.slice(); return _be.apply(this,arguments); }; }
 startForUser=async function(){
   AUTH_GATE=false; closeModal(true); setSpeed(0); cloudStatus("🌍","Спільний світ");
   const ex=await SB.from("w_players").select("uid").eq("uid",ME.id).maybeSingle();
