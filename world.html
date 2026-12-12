@@ -3623,7 +3623,7 @@ function wSubscribe(){
     if(o&&before==="p"&&r.owner&&r.owner!==ME.id){ const t="⚠️ "+(OWN[WORLD.key[r.owner]]||{name:"Гравець"}).name+" перекупив у вас "+objTitle(o); toast(t,"bad"); newsLog(t); sfx("lost"); fxAt(o,"#db4437"); wPullMe(); }
   }).on("postgres_changes",{event:"*",schema:"public",table:"w_quests"},p=>{ wQuests(); 
   }).on("postgres_changes",{event:"INSERT",schema:"public",table:"w_news"},p=>{
-    const r=p.new; if(!r||(r.uid&&r.uid!==ME.id)||/перекупив ваш/.test(r.text)) return; newsLog(r.text); toast(r.text,r.uid?"bad":"gold");
+    const r=p.new; if(!r||(r.uid&&r.uid!==ME.id)||/перекупив ваш/.test(r.text)) return; newsLog(r.text);
     if(/Завдання виконано/.test(r.text)){ sfx("ach"); wPullMe(); }
     if(/Тиждень міста/.test(r.text)) wEvents().then(()=>{ lastInc=computeIncome(); refresh(); });
   }).subscribe();
