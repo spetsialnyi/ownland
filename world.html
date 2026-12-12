@@ -3562,7 +3562,9 @@ function wApply(r){
   if(o.owner!==k) setOwner(o,k);
   o.tk=r.tk||0; if(o.kind==="b"){ o.rl=r.rl||0; o.broken=!!r.broken; } o.shield=r.shield||0;
 }
-async function wFetchAll(table,cols){ const out=[]; for(let i=0;;i+=1000){ const {data,error}=await SB.from(table).select(cols).range(i,i+999); if(error) throw error; out.push(...data); if(data.length<1000) break; } return out; }
+// (13.12) сторінки лише зі стабільним порядком (за ключем) — без нього Postgres міг віддавати сторінки «вперемішку» і частина рядків губилась
+const W_PK={w_own:"obj",w_players:"uid"};
+async function wFetchAll(table,cols,eqCol,eqVal){ const out=[]; for(let i=0;;i+=1000){ let q=SB.from(table).select(cols); if(eqCol) q=q.eq(eqCol,eqVal); if(W_PK[table]) q=q.order(W_PK[table]); const {data,error}=await q.range(i,i+999); if(error) throw error; out.push(...data); if(data.length<1000) break; } return out; }
 async function wPullMe(){
   const {data}=await SB.from("w_players").select("money,income_day,inc_detail,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,licences,start_city,buyer,uah").eq("uid",ME.id).maybeSingle();
   if(data&&G){ G.money.p=+data.money; WORLD.inc=data; wBrig(data.brig); wBank(data); Object.assign(WORLD.me||(WORLD.me={}),data); wBuyerSync(data.buyer); refresh(); }
@@ -3580,7 +3582,8 @@ async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=tru
 async function wLoadAll(){
   WORLD.ready=false;
   const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
-  const own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
+  let own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
+  { const mine=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield","owner",ME.id); const m=new Map(own.map(r=>[r.obj,r])); mine.forEach(r=>m.set(r.obj,r)); own=[...m.values()]; }   // власне майно — завжди повністю
   const wd=(await SB.from("w_world").select("day,hour,paused,started_at,day_len_sec").eq("id",1).maybeSingle()).data||{day:1};
   { const {data:nw}=await SB.from("w_news").select("text,day,uid").or("uid.is.null,uid.eq."+ME.id).order("id",{ascending:false}).limit(40);
     WORLD.news=(nw||[]).map(r=>({day:r.day,text:r.text})); }
