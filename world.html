@@ -3523,7 +3523,31 @@ profDialog=async function(k){ const uid=k==="p"?ME.id:WORLD.uid[k]; if(!uid) ret
     ${row("Рідне місто",wCityName(d.home_city))}${row("Дозволи",(d.licences||[]).map(wCityName).join(", ")||"—")}
     ${row("Де найбільше майна",(d.cities||[]).map(x=>wCityName(x.city)+" "+x.n).join(" · ")||"—")}
     ${row("Перекупив у інших",d.took)}${row("Перекупили в нього",d.lost)}${d.wk?row("🥇 Лідер тижня",d.wk+" раз(и)"):""}${row("У світі з дня",d.joined)}</table>
-    <div class="row"><button class="btn" data-close>Закрити</button></div>`); };
+    <div class="sec" id="wTop"><h3>🏆 Найприбутковіше майно</h3><p class="hint">Завантаження…</p></div>
+    <div class="row"><button class="btn" data-close>Закрити</button></div>`);
+  wTopProps(k,uid,d); };
+async function wTopProps(k,uid,d){ const box=document.getElementById("wTop"); if(!box) return;
+  const {data:own}=await SB.from("w_own").select("obj").eq("owner",uid); if(!document.getElementById("wTop")) return;
+  const objs=(own||[]).map(r=>wObj(r.obj)).filter(Boolean).map(o=>({o,v:objIncome(o)})).sort((a,b)=>b.v-a.v);
+  const ic={b:"🏠",s:"🛣️",d:"🏘️",c:"🏙️"};
+  let h=objs.length?`<table style="width:100%;font-size:13px">${objs.slice(0,5).map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:5px 0"><a href="#" data-go="${x.o.kind}:${x.o.id}">${esc(objTitle(x.o))}</a><div class="hint">${CT[x.o.kind==="c"?x.o.id:x.o.city]?CT[x.o.kind==="c"?x.o.id:x.o.city].name:""}</div></td><td style="text-align:right;white-space:nowrap;font-weight:600">≈ ${money$(x.v)}/день</td></tr>`).join("")}</table>
+    <p class="hint">Натисніть на об'єкт — карта покаже його. Дохід до податків і витрат.</p>`:"";
+  const miss=(d.cities||[]).filter(x=>!LOADED.has(x.city)&&CT[x.city]);
+  if(miss.length) h+=`<p class="hint">${objs.length?"Ще є майно в містах, які ви не відкривали":"Майно в містах, які ви ще не відкривали"}:</p><div class="row">${miss.map(x=>`<button class="btn" data-wopen="${x.city}">📍 ${CT[x.city].name} (${x.n})</button>`).join("")}</div>`;
+  if(!h) h=`<p class="hint">Майна немає.</p>`;
+  box.innerHTML=`<h3>🏆 Найприбутковіше майно</h3>`+h;
+  box.querySelectorAll("[data-wopen]").forEach(bt=>bt.onclick=async()=>{ bt.disabled=true; bt.textContent="Завантаження…"; await ensureCity(+bt.dataset.wopen); profDialog(k); }); }
+// журнал перекупів у «Моє майно»
+async function wTakeHtml(){ const {data,error}=await SB.rpc("w_takeovers",{p_limit:30}); if(error) return `<p class="hint">❌ ${esc(wErr(error))}</p>`;
+  if(!data||!data.length) return `<p class="hint">Поки нічого не перекуповували — ні у вас, ні ви.</p>`;
+  const p=x=>String(x).padStart(2,"0"), tm=t=>{ const e=new Date(t); return p(e.getDate())+"."+p(e.getMonth()+1)+" "+p(e.getHours())+":"+p(e.getMinutes()); };
+  return `<table style="width:100%;font-size:12.5px">${data.map((r,i)=>{ const o=wObj(r.obj), lost=r.dir==="lost";
+    const what=o?`<a href="#" data-go="${o.kind}:${o.id}">${esc(objTitle(o))}</a>`:`<span class="hint">${({b:"будинок",s:"вулиця",d:"район",c:"місто"})[r.obj[0]]||"об'єкт"} у місті, яке ви ще не відкривали</span>`;
+    return `<tr ${i>=5?'class="wTk5" style="display:none;border-top:1px solid #eee"':'style="border-top:1px solid #eee"'}><td style="padding:4px 4px 4px 0;white-space:nowrap">${tm(r.ts)}<div class="hint">день ${r.day}</div></td><td>${lost?"🔴 У вас перекупив":"🟢 Ви перекупили в"} <b>${esc(r.other||"—")}</b><div>${what}</div></td><td style="text-align:right;white-space:nowrap">${money$(+r.price)}</td></tr>`; }).join("")}</table>${data.length>5?`<div class="row"><button class="btn" onclick="document.querySelectorAll('.wTk5').forEach(e=>e.style.display='');this.remove()">Показати всі (${data.length})</button></div>`:""}<p class="hint">Зберігаються останні 30 перекупів. Натисніть на об'єкт — карта покаже його.</p>`; }
+{ const _m=document.getElementById("bMine").onclick; document.getElementById("bMine").onclick=function(){ _m.apply(this,arguments); if(!WORLD.ready) return;
+  const card=document.getElementById("mCard"), first=card.querySelector(".sec"); if(!first) return;
+  const box=document.createElement("div"); box.className="sec"; box.id="wTake"; box.innerHTML=`<h3>⚔️ Перекупи</h3><p class="hint">Завантаження…</p>`; first.parentNode.insertBefore(box,first);
+  wTakeHtml().then(h=>{ const b=document.getElementById("wTake"); if(b) b.innerHTML=`<h3>⚔️ Перекупи</h3>`+h; }); }; }
 WORLD.hc={};
 histHtml=function(o){ if(!o||!WORLD.ready) return ""; const key=wKey(o), H=WORLD.hc[key];
   if(H===undefined){ WORLD.hc[key]=null; SB.rpc("w_hist_of",{p_obj:key}).then(({data})=>{ WORLD.hc[key]=data||[]; if(selected===o) renderPanel(); }); return ""; }
