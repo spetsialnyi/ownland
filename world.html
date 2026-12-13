@@ -3479,6 +3479,7 @@ setInterval(()=>{ if(!WORLD.t0||WORLD.paused) return; const el=(Date.now()-WORLD
 { const _help=help; help=function(){ _help(); const c=document.getElementById("mCard"); if(!c) return; const h=c.querySelector("h2");
   const box=`<div class="sec" style="background:#e8f5e9;border-radius:12px;padding:10px 12px;margin:6px 0 10px"><b>🌍 У спільному світі</b><ul style="margin:6px 0 0 18px;padding:0">
    <li>Одна карта на всіх: суперники — живі гравці й міські боти (1–2 на місто, купують лише вільне, не більше 15% міста).</li>
+   <li>🎁 <b>Подарунок</b> гравцю — у його профілі: сумарно до 50% вашого чистого доходу за день, одному гравцю раз на добу, 10% суми — комісія (згорає); з 3-го рівня і після 7 днів у світі.</li>
    <li>Час один для всіх: у тесті <b>1 ігровий день = 1 реальна година</b>. Синя смужка — хід дня. Дохід, депозити, Скупник, поломки й свята працюють на сервері — <b>навіть коли гра закрита</b>.</li>
    <li>Без дозволу — до <b>20 будинків</b> у будь-якому місті світу; вулиці, райони й місто — лише з дозволом. Дозвіл = 5 днів вашого доходу × розмір міста (мінімум $500).</li>
    <li>🐟 Не можна перекупити в гравця, який на 3+ рівні нижчий за вас. Новачок захищений 7 днів (або до 4 рівня), рідний дім — завжди.</li>
@@ -3524,10 +3525,26 @@ profDialog=async function(k){ const uid=k==="p"?ME.id:WORLD.uid[k]; if(!uid) ret
     ${row("Будівлі",(+d.b).toLocaleString("uk"))}${row("Вулиці / райони / міста",d.s+" / "+d.d+" / "+d.c)}
     ${row("Рідне місто",wCityName(d.home_city))}${row("Дозволи",(d.licences||[]).map(wCityName).join(", ")||"—")}
     ${row("Де найбільше майна",(d.cities||[]).map(x=>wCityName(x.city)+" "+x.n).join(" · ")||"—")}
-    ${row("Перекупив у інших",d.took)}${row("Перекупили в нього",d.lost)}${d.wk?row("🥇 Лідер тижня",d.wk+" раз(и)"):""}${row("У світі з дня",d.joined)}</table>
+    ${row("Перекупив у інших",d.took)}${row("Перекупили в нього",d.lost)}${d.wk?row("🥇 Лідер тижня",d.wk+" раз(и)"):""}${(+d.gift_out||+d.gift_in)?row("🎁 Подарунки","подарував "+money$(+d.gift_out)+" · отримав "+money$(+d.gift_in)):""}${row("У світі з дня",d.joined)}</table>
     <div class="sec" id="wTop"><h3>🏆 Найприбутковіше майно</h3><p class="hint">Завантаження…</p></div>
-    <div class="row"><button class="btn" data-close>Закрити</button></div>`);
+    <div class="row">${uid!==ME.id&&!d.is_bot?`<button class="btn on" id="wGiftBtn">🎁 Подарувати</button>`:""}<button class="btn" data-close>Закрити</button></div>`);
+  const gb=document.getElementById("wGiftBtn"); if(gb) gb.onclick=()=>wGiftDialog(k,uid,d.name);
   wTopProps(k,uid,d); };
+// 🎁 подарунок (13.12): до 50% свого чистого доходу за день, одному гравцю раз на добу, 10% — комісія (згорає), з 3-го рівня і після 7 днів у світі
+async function wGiftDialog(k,uid,name){ const {data:c,error}=await SB.rpc("w_gift_info",{p_to:uid}); if(error) return toast("❌ "+wErr(error),"bad");
+  const head=`<h2>🎁 Подарунок для ${esc(name)}</h2>`, back=`<button class="btn" id="gBack">← До профілю</button>`;
+  const rules=`<p class="hint">Правила: сумарно до 50% вашого чистого доходу за день · одному гравцю — раз на добу · 10% суми — комісія банку, вона згорає · дарувати й отримувати можна з 3-го рівня і після 7 днів у світі.</p>`;
+  if(!c.ok){ modal(head+`<p class="bad">${esc(c.why)}</p>`+rules+`<div class="row">${back}</div>`); document.getElementById("gBack").onclick=()=>profDialog(k); return; }
+  const mx=Math.min(+c.left,+c.money), def=Math.min(mx,Math.max(10,Math.floor(mx/2)));
+  modal(head+`<p>Сьогодні можна подарувати ще до <b>${money$(+c.left)}</b> (ліміт ${money$(+c.limit)}, уже подаровано ${money$(+c.used)}).</p>
+    <label>Сума, $</label><input id="gAmt" class="btn" type="number" min="10" max="${mx}" value="${def}" style="width:100%;text-align:left">
+    <p id="gGot" class="hint"></p>`+rules+`<div class="row">${back}<button class="btn on" id="gGo">🎁 Подарувати</button></div>`);
+  const inp=document.getElementById("gAmt"), upd=()=>{ const v=Math.floor(+inp.value||0); document.getElementById("gGot").textContent=v>=10?`${name} отримає ${money$(Math.round(v*0.9))}, комісія ${money$(v-Math.round(v*0.9))}`:"Мінімум $10"; };
+  inp.oninput=upd; upd(); document.getElementById("gBack").onclick=()=>profDialog(k);
+  document.getElementById("gGo").onclick=async()=>{ const v=Math.floor(+inp.value||0); if(v<10) return toast("Мінімум $10","bad");
+    const b=document.getElementById("gGo"); b.disabled=true;
+    const {data:r,error:e}=await SB.rpc("w_gift",{p_to:uid,p_amount:v}); if(e){ b.disabled=false; return toast("❌ "+wErr(e),"bad"); }
+    G.money.p=+r.money; refresh(); closeModal(); sfx&&sfx("coin"); toast("🎁 Ви подарували "+name+" "+money$(+r.amount)+" (отримає "+money$(+r.got)+")","gold"); }; }
 async function wTopProps(k,uid,d){ const box=document.getElementById("wTop"); if(!box) return;
   const {data:own}=await SB.from("w_own").select("obj").eq("owner",uid); if(!document.getElementById("wTop")) return;
   const objs=(own||[]).map(r=>wObj(r.obj)).filter(Boolean).map(o=>({o,v:objIncome(o)})).sort((a,b)=>b.v-a.v);
