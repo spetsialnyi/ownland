@@ -3368,8 +3368,10 @@ setInterval(()=>{ if(WORLD.ready&&document.visibilityState==="visible"){ try{ ac
 newGameDialog=function(){ toast("🌍 У спільному світі гра одна на всіх — нову почати не можна","bad"); };
 for(const [f,t] of [["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
   ["bulkUp","Гуртові апгрейди"],["skupka","Скупка"],["absorb","Поглинання"],
-  ["shopDialog","Магазин"]])
+  ["shopDialog","Магазин"],["paidBuy","Статус за гривні"]])
   if(typeof window[f]==="function") window[f]=function(){ wSoon(t); };
+// (13.12) статус за гривні в спільному світі ще не підключений до сервера — кнопку ховаємо, щоб не було «купівлі», яка зникає після оновлення
+if(typeof paidHtml==="function") paidHtml=function(){ return ""; };
 function wErr(e){ const m=(e&&(e.message||e.details))||String(e); return m.replace(/^.*?ERROR:\s*/,""); }
 // 🛒 купити / перекупити — на сервері; передаємо ціну, яку бачить гравець (якщо хтось встиг раніше — сервер відмовить)
 buy=function(who,o){
