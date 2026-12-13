@@ -3645,7 +3645,12 @@ function paintWorldBadge(){ let el=document.getElementById("worldBadge"); if(!el
 // стрічка новин світу: лише з сервера + події цієї сесії (без старих записів з одиночної гри)
 { const _nl=newsLog; newsLog=function(text){ if(WORLD.news) { WORLD.news.unshift({day:G.day,text}); WORLD.news=WORLD.news.slice(0,40); } return _nl.apply(this,arguments); };
   const be=document.getElementById("bEvents"), _be=be.onclick; be.onclick=function(){ if(WORLD.news) G.news=WORLD.news.slice(); return _be.apply(this,arguments); }; }
-startForUser=async function(){
+// (13.12) якщо сервер на мить зайнятий (statement timeout) — тихо повторюємо запит до 3 разів
+function wPatchRpc(){ if(!SB||SB.__wr) return; SB.__wr=true; const _rpc=SB.rpc.bind(SB);
+  SB.rpc=function(fn,args,opt){ const run=async()=>{ let r; for(let i=0;i<3;i++){ r=await _rpc(fn,args,opt);
+      if(!(r&&r.error&&/statement timeout|canceling statement/i.test(r.error.message||""))) return r; await new Promise(z=>setTimeout(z,1500*(i+1))); } return r; };
+    return { then(a,b){ return run().then(a,b); }, catch(b){ return run().catch(b); } }; }; }
+startForUser=async function(){ wPatchRpc();
   AUTH_GATE=false; closeModal(true); setSpeed(0); cloudStatus("🌍","Спільний світ");
   const ex=await SB.from("w_players").select("uid").eq("uid",ME.id).maybeSingle();
   if(!ex.data){ const city=await wChooseCity(); if(city==null) return; WORLD.city=city; }
