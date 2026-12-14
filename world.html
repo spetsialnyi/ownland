@@ -3672,8 +3672,11 @@ async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=tru
 async function wLoadAll(){
   WORLD.ready=false;
   const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
-  let own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
-  { const mine=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield","owner",ME.id); const m=new Map(own.map(r=>[r.obj,r])); mine.forEach(r=>m.set(r.obj,r)); own=[...m.values()]; }   // власне майно — завжди повністю
+  // (14.12) усе майно одним запитом (w_own_dump), а не ~50 сторінками; якщо не вийшло — по-старому
+  let own=null;
+  try{ const {data:dmp,error:de}=await SB.rpc("w_own_dump"); if(de) throw de; const O=dmp.owners||[]; own=(dmp.rows||[]).map(r=>({obj:r[0],owner:O[r[1]],tk:r[2],rl:r[3],broken:!!r[4],shield:r[5]})); }
+  catch(e){ console.warn("w_own_dump",e); own=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield");
+    const mine=await wFetchAll("w_own","obj,owner,tk,rl,broken,shield","owner",ME.id); const m=new Map(own.map(r=>[r.obj,r])); mine.forEach(r=>m.set(r.obj,r)); own=[...m.values()]; }
   const wd=(await SB.from("w_world").select("day,hour,paused,started_at,day_len_sec").eq("id",1).maybeSingle()).data||{day:1};
   { const {data:nw}=await SB.from("w_news").select("text,day,uid").or("uid.is.null,uid.eq."+ME.id).order("id",{ascending:false}).limit(40);
     WORLD.news=(nw||[]).map(r=>({day:r.day,text:r.text})); }
