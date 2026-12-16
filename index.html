@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
+<meta name="ownland-build" content="1797450928">
 <title>OWNLAND · Володіння — онлайн-гра: купуй будинки на карті України</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3575,6 +3576,18 @@ const modeHtml=()=>''; chosenBots=['neutral','neutral','neutral'];
   function hook(){ let m=null; try{ m=menuEl; }catch(e){ m=document.getElementById("menu"); } if(!m||m.dataset.ext) return; m.dataset.ext="1";
     new MutationObserver(()=>ext(m)).observe(m,{attributes:true,attributeFilter:["class"],childList:true}); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",hook); else hook(); setTimeout(hook,1500);
+})();
+/* ===== 16.12: перевірка нової версії гри — банер «Доступне оновлення» (важливо для іконки на екрані «Додому») ===== */
+(function(){
+  const meta=document.querySelector('meta[name="ownland-build"]'); const mine=meta&&meta.content; if(!mine) return;
+  let shown=false;
+  async function chk(){ if(shown||document.visibilityState!=="visible") return;
+    try{ const r=await fetch("/version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const j=await r.json();
+      if(j&&j.v&&j.v!==mine){ shown=true; const b=document.createElement("div");
+        b.style.cssText="position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;background:#14532d;color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 15px system-ui,-apple-system,sans-serif;cursor:pointer;max-width:92vw;text-align:center";
+        b.textContent=(window.LANG==="en"?"🔄 Update available — tap to refresh":"🔄 Доступне оновлення гри — натисніть, щоб оновити");
+        b.onclick=()=>location.reload(); document.body.appendChild(b); } }catch(e){} }
+  setInterval(chk,120000); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") chk(); }); setTimeout(chk,20000);
 })();
 </script>
 </body>
