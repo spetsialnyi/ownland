@@ -3464,6 +3464,11 @@ const wSoon=what=>toast("🌍 "+what+" у спільному світі з'яв�
 save=function(){}; cloudPush=async function(){}; checkLock=async function(){}; lockHere=function(){};
 botsAct=function(){}; botLoans=function(){}; questCheck=function(){}; updateQuests=function(){}; questOnBuy=function(){}; questDone=function(){};
 tick=function(){ G.dayLog={buys:[]}; lastInc=computeIncome(); refresh(); };
+/* 16.12: лівий нижній рейтинг — дохід із сервера (як у «🏆 Рейтинг»), а не локальний підрахунок */
+{ const _rl=renderLegend; renderLegend=function(){ const keep=lastInc; try{ if(WORLD.srvInc&&WORLD.uid){ const L={...(lastInc||{})};
+    for(const k in WORLD.uid){ const v=WORLD.srvInc[WORLD.uid[k]]; if(v!=null&&k!=="p") L[k]=v; }
+    if(WORLD.inc&&WORLD.inc.income_day!=null) L.p=+WORLD.inc.income_day; else if(WORLD.srvInc[ME.id]!=null) L.p=WORLD.srvInc[ME.id];
+    lastInc=L; } return _rl.apply(this,arguments); } finally{ lastInc=keep; } }; }
 setInterval(()=>{ if(WORLD.ready&&document.visibilityState==="visible"){ try{ achCheck(); chapterCheck(); }catch(e){} } },15000);
 newGameDialog=function(){ toast("🌍 У спільному світі гра одна на всіх — нову почати не можна","bad"); };
 for(const [f,t] of [["bulkTriple","Гуртова купівля"],["buyDistrictsBulk","Гуртова купівля"],
@@ -3608,7 +3613,7 @@ async function wQuests(){ if(!G) return; const {data}=await SB.from("w_quests").
   if(typeof updateBadges==="function") updateBadges(); }
 // 🏆 рейтинг, 👤 профіль, 📜 історія — з сервера
 const wCityName=c=>(CT[c]&&CT[c].name)||"—";
-async function wRating(){ const {data,error}=await SB.rpc("w_ratings"); if(error){ toast("❌ "+wErr(error),"bad"); return; }
+async function wRating(){ const {data,error}=await SB.rpc("w_ratings"); if(error){ toast("❌ "+wErr(error),"bad"); return; } try{ WORLD.srvInc=WORLD.srvInc||{}; (data||[]).forEach(r=>{ WORLD.srvInc[r.uid]=+r.income||0; }); renderLegend(); }catch(e){}
   const kOf=u=>u===ME.id?"p":WORLD.key[u];
   modal(`<h2>🏆 Рейтинг гравців</h2><p class="hint">Спільний світ · день ${G.day} · гравців: ${data.length}. Статки = гроші + депозити + майно − борги.</p>
    <table class="rankTbl" style="width:100%;font-size:13px;border-collapse:collapse"><tr style="text-align:left;color:#6b7785"><th>#</th><th>Гравець</th><th>Рів.</th><th>Статки</th><th>Дохід/д</th><th>🏠</th><th>🛣️/📍/🏙️</th><th>🥇</th></tr>
@@ -3724,6 +3729,7 @@ async function wLoadAll(){
   WORLD.lic=me0?[...(me0.licences||[])]:[WORLD.city];
   G.day=wd.day; G.dailyDate=todayStr(); G.lic={p:WORLD.cities.map(c=>c.id)};   // купувати будинки можна в усіх містах світу (без дозволу — до 20), справжні дозволи — WORLD.lic
   WORLD.key={}; WORLD.uid={p:ME.id};
+  WORLD.srvInc={}; players.forEach(p=>{ WORLD.srvInc[p.uid]=+p.income_day||0; });
   others.forEach((p,i)=>{ const k="b"+i; WORLD.key[p.uid]=k; WORLD.uid[k]=p.uid; OWN[k].name=p.name; G.money[k]=+p.money; G.lic[k]=p.licences||[p.start_city]; });
   const me=me0; if(me){ G.money.p=+me.money; wBrig(me.brig); wBank(me); wBuyerSync(me.buyer);
     const dd=me.data||{}; G.chap=+dd.chap||0; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; }
@@ -3786,6 +3792,7 @@ startForUser=async function(){ wPatchRpc();
   setTimeout(wDaily,1500); setInterval(()=>{ if(document.visibilityState==="visible") wDaily(); },600000);
   toast("🌍 Ви у спільному світі! Тут ваші суперники — живі гравці. Місто: "+CT[WORLD.city].name,"gold");
   setInterval(()=>{ if(document.visibilityState==="visible") wPullMe(); },10000);
+  setInterval(async()=>{ if(document.visibilityState!=="visible"||!SB) return; try{ const {data}=await SB.from("w_players").select("uid,income_day"); (data||[]).forEach(r=>{ WORLD.srvInc[r.uid]=+r.income_day||0; }); renderLegend(); }catch(e){} },180000);
 };
 document.head.insertAdjacentHTML("beforeend","<style>[data-sp],div:has(>[data-sp]),#mSpeed,#cloudSt{display:none!important}</style>");
 document.title="OWNLAND · Спільний світ (тест)";
