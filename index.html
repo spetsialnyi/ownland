@@ -290,7 +290,7 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
   #dayStat{margin-right:12px!important}
 }
 @media (max-width:380px){ .stat b{font-size:13px!important} #hLvl{font-size:11.5px!important} .lvl{padding:3px 5px!important} }
-@media (max-width:760px){ header .logo.logoF{display:flex!important;flex:none} header .logo.logoF>span{display:none!important} header .logo.logoF svg{width:22px;height:26px} #bProf .pn{display:none!important} #dayStat{display:none!important} #bLang{padding:5px 6px!important;font-size:12px!important;margin-left:2px!important} }
+@media (max-width:760px){ header .logo.logoF{display:flex!important;flex:none} header .logo.logoF>span{display:none!important} header .logo.logoF svg{width:32px;height:38px} #bProf .pn{display:none!important} #dayStat{display:none!important} #bLang{padding:5px 6px!important;font-size:12px!important;margin-left:2px!important} }
 </style>
 </head>
 <body>
@@ -317,7 +317,7 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
     if(hd&&window.innerWidth>760){ b.style.marginLeft="8px"; hd.appendChild(b);
       const fit=()=>{ if(hd.scrollWidth>hd.clientWidth+2){ if(b.previousElementSibling!==lv) lv.insertAdjacentElement("afterend",b); } };
       setTimeout(fit,300); setTimeout(fit,2000); }
-    else { b.innerHTML=(LANG==="en"?UA:GB); b.style.padding="7px 8px"; lv.insertAdjacentElement("afterend",b); } }
+    else { b.innerHTML=(LANG==="en"?UA:GB); b.style.padding="7px 8px"; if(hd){ b.style.marginLeft="auto"; hd.appendChild(b); } else lv.insertAdjacentElement("afterend",b); } }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",addBtn); else addBtn();
   setTimeout(addBtn,500);
   if(LANG!=="en") return;
@@ -3495,7 +3495,26 @@ const modeHtml=()=>''; chosenBots=['neutral','neutral','neutral'];
       m.querySelector("#mbN").onclick=()=>{ const b=document.getElementById("bEvents"); if(b) b.click(); }; }
     return m; }
   function fmtLeft(s){ const en=window.LANG==="en"; s=Math.max(0,Math.round(s)); if(s>=3600) return Math.floor(s/3600)+(en?" h ":" год ")+Math.floor(s%3600/60)+(en?" min":" хв"); if(s>=60) return Math.ceil(s/60)+(en?" min":" хв"); return s+(en?" s":" с"); }
+  /* телефон: маленька плашка з датою й часом до нового дня — між вибором міста і кнопкою «додому» */
+  function mob(){
+    let m=document.getElementById("mbMob");
+    if(window.innerWidth>=760||typeof G==="undefined"||!G){ if(m) m.style.display="none"; return; }
+    const hd=document.querySelector("header"); if(!hd) return;
+    if(!m){ m=document.createElement("div"); m.id="mbMob"; m.style.cssText="position:fixed;right:64px;z-index:6;background:rgba(255,255,255,.95);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:5px 10px;font:600 12px/1.25 system-ui,-apple-system,sans-serif;color:#14532d;text-align:center;pointer-events:none;min-width:86px";
+      m.innerHTML='<div id="mbmD"></div><div id="mbmT" style="font-weight:500;color:#4b5563"></div><div style="height:4px;border-radius:2px;background:#dfe6e1;margin-top:3px;overflow:hidden"><i id="mbmB" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#16a34a,#f4b400)"></i></div>';
+      document.body.appendChild(m); }
+    m.style.display=""; m.style.top=(hd.getBoundingClientRect().bottom+10)+"px";
+    let dTxt=""; try{ dTxt=dateStr(gameDate()).replace(/ \d{4}$/,""); }catch(e){}
+    document.getElementById("mbmD").innerHTML=(window.LANG==="en"?"Day ":"День ")+G.day+(dTxt?'<div style="font-weight:500;color:#374151">'+dTxt+'</div>':"");
+    const {p,left,paused}=prog();
+    document.getElementById("mbmT").textContent=paused?"⏸":left!=null?"⏳ "+fmtLeft(left):"";
+    document.getElementById("mbmB").style.width=p!=null?(p*100).toFixed(1)+"%":"0"; }
+  function prog(){ let p=null,left=null,paused=false;
+    try{ if((typeof WORLD!=="undefined")&&WORLD.t0&&WORLD.dayLen){ const el=(Date.now()-WORLD.t0)/1000; p=(el%WORLD.dayLen)/WORLD.dayLen; left=WORLD.dayLen-el%WORLD.dayLen; }
+      else if(typeof dayProgress!=="undefined"&&typeof DAY_SEC!=="undefined"){ p=dayProgress; const sp=(typeof speed!=="undefined")?speed:1; if(!sp) paused=true; else left=(1-p)*DAY_SEC/sp; } }catch(e){}
+    return {p,left,paused}; }
   function upd(){
+    mob();
     const ds=document.getElementById("dayStat");
     if(window.innerWidth<1000||typeof G==="undefined"||!G){ const m=document.getElementById("midBar"); if(m) m.style.display="none"; if(ds) ds.style.display=""; return; }
     const m=mk(); if(!m) return; m.style.display="";
