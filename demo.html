@@ -3227,7 +3227,7 @@ setTimeout(()=>{ const p=getProfile(); if(p&&!p.email) regDialog(); else if(p) d
 #midBar .mbBar{height:6px;border-radius:3px;background:#dfe6e1;overflow:hidden}
 #midBar .mbBar i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#f4b400);border-radius:3px;width:0}
 #midBar .mbS{width:1px;align-self:stretch;background:#e0e6e2;flex:none}
-#midBar .mbN{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:opacity .35s}
+#midBar .mbN{flex:1;min-width:0;overflow:hidden;cursor:pointer;transition:opacity .35s}
 #midBar .mbN:hover{color:#14532d;text-decoration:underline}
 #midBar.narrow .mbN,#midBar.narrow .mbS2{display:none}`;
   const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st);
@@ -3256,12 +3256,18 @@ setTimeout(()=>{ const p=getProfile(); if(p&&!p.email) regDialog(); else if(p) d
       else if(typeof dayProgress!=="undefined"&&typeof DAY_SEC!=="undefined"){ p=dayProgress; const sp=(typeof speed!=="undefined")?speed:1; if(!sp) paused=true; else left=(1-p)*DAY_SEC/sp; } }catch(e){}
     document.getElementById("mbT").textContent=paused?"⏸ пауза":left!=null?"⏳ новий день через "+fmtLeft(left):"";
     document.getElementById("mbBar").style.width=p!=null?(p*100).toFixed(1)+"%":"0";
-    const list=(((typeof WORLD!=="undefined")&&WORLD.news)||G.news||[]).slice(0,8);
+    /* новини Скупника в стрічку не беремо — їх багато, і вони витісняють важливе */
+    const list=(((typeof WORLD!=="undefined")&&WORLD.news)||G.news||[]).filter(n=>n&&n.text&&!/Скупник|Buyer bot|Auto-buyer/i.test(n.text)).slice(0,8);
     const nn=document.getElementById("mbN");
     if(!list.length){ nn.textContent=""; return; }
     const now=Date.now();
     if(now-lastSwap>6000||!nn.textContent){ lastSwap=now; ni=(ni+1)%list.length; nn.style.opacity=0;
-      setTimeout(()=>{ const it=list[ni%list.length]; nn.textContent=it?it.text:""; nn.style.opacity=1; },350); }
+      setTimeout(()=>{ // перша новина, що вміщається повністю (за потреби дрібнішим шрифтом); жодна — стрічку ховаємо
+        let shown=false;
+        for(let j=0;j<list.length&&!shown;j++){ const it=list[(ni+j)%list.length]; nn.textContent=it.text;
+          for(const fs of [13,12,11]){ nn.style.fontSize=fs+"px"; if(nn.scrollWidth<=nn.clientWidth+1){ shown=true; ni=(ni+j)%list.length; break; } } }
+        if(!shown) nn.textContent="";
+        nn.style.opacity=1; },350); }
   }
   setInterval(upd,1000); window.addEventListener("resize",upd);
 })();
