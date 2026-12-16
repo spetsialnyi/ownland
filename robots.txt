@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /world.html
+Sitemap: https://playownland.com/sitemap.xml
