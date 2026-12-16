@@ -852,7 +852,7 @@ const TERR_MARKET_K = 3, CITY_MIN_BOUGHT = 0.5;
 const boughtShare = o => (o.sold||0)/Math.max(1,o.nAll||o.blds.length);
 const terrMult = o => 1 + TERR_MARKET_K*boughtShare(o);
 const effBase = o => o.kind==="b" ? Math.round(o.base*(1+renoSpent(o.rl))) : Math.round(o.base*terrMult(o));
-const curPrice = o => Math.round(effBase(o)*(1+TAKEOVER_STEP*o.tk));
+const curPrice = o => effBase(o);   // 16.12: статки й продаж — без надбавки за перекупи
 const marketMult = b => 1 + MARKET_K * DS[b.dist].sold / Math.max(1,DS[b.dist].blds.length);
 // 🛡️ Свої під захистом міста: об'єкти власника міста в його місті перекуповуються на 25% дорожче (автоматично)
 const CITY_GUARD = 0.25;
