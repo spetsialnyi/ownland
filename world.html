@@ -3805,7 +3805,7 @@ async function wEvents(){ const {data}=await SB.from("w_events").select("type,ci
 async function wReloadPlayers(){ if(WORLD.reloading) return; WORLD.reloading=true; try{ await wLoadAll(); } finally{ WORLD.reloading=false; } }
 async function wLoadAll(){
   WORLD.ready=false;
-  const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data");
+  const players=await wFetchAll("w_players","uid,name,money,income_day,home,joined_day,brig,loan,dep_s,dep_c,dep_s_got,dep_c_got,is_bot,licences,start_city,buyer,uah,data,created_at");
   // (14.12) усе майно одним запитом (w_own_dump), а не ~50 сторінками; якщо не вийшло — по-старому
   let own=null;
   try{ const {data:dmp,error:de}=await SB.rpc("w_own_dump"); if(de) throw de; const O=dmp.owners||[]; own=(dmp.rows||[]).map(r=>({obj:r[0],owner:O[r[1]],tk:r[2],rl:r[3],broken:!!r[4],shield:r[5]})); }
@@ -3822,7 +3822,8 @@ async function wLoadAll(){
   if(myB.length){ try{ const {data}=await SB.from("w_buildings").select("city").in("id",myB.slice(0,800)); (data||[]).forEach(x=>{ if(!mine.includes(x.city)) mine.push(x.city); }); }catch(e){} }
   for(const c of LOADED) if(!mine.includes(c)&&WORLD.cities.some(x=>x.id===c)) mine.push(c);
   await ensureCities(mine);
-  const others=players.filter(p=>p.uid!==ME.id);
+  /* 16.12: кольори суперників закріплені за порядком приходу у світ (новий гравець не зсуває кольори інших) */
+  const others=players.filter(p=>p.uid!==ME.id).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.uid).localeCompare(String(b.uid)));
   resetWorld();
   G=freshState({pc:WORLD.city,modes:others.map(()=>"friendly"),bc:others.map(p=>LOADED.has(p.start_city)?p.start_city:WORLD.city)});
   WORLD.lic=me0?[...(me0.licences||[])]:[WORLD.city];
