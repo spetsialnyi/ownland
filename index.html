@@ -308,9 +308,13 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
   window.LANG=LANG;
   function addBtn(){ const lv=document.getElementById("bLvl"); if(!lv||document.getElementById("bLang")) return;
     const b=document.createElement("button"); b.id="bLang"; b.className="btn"; b.title=LANG==="en"?"Мова: українська":"Language: English";
-    b.textContent=LANG==="en"?"🇺🇦 UA":"🇬🇧 EN"; b.style.cssText="margin-left:6px;font-weight:700;flex:none;padding:6px 9px";
+    /* 16.12: прапори SVG (Windows не показує емодзі-прапори), на ПК — праворуч у кінці панелі */
+    const UA='<svg width="20" height="14" viewBox="0 0 20 14" style="border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)"><rect width="20" height="7" fill="#0057B7"/><rect y="7" width="20" height="7" fill="#FFD700"/></svg>';
+    const GB='<svg width="20" height="14" viewBox="0 0 60 42" style="border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)"><rect width="60" height="42" fill="#012169"/><path d="M0,0 60,42M60,0 0,42" stroke="#fff" stroke-width="8"/><path d="M0,0 60,42M60,0 0,42" stroke="#C8102E" stroke-width="3"/><path d="M30,0V42M0,21H60" stroke="#fff" stroke-width="12"/><path d="M30,0V42M0,21H60" stroke="#C8102E" stroke-width="7"/></svg>';
+    b.innerHTML=(LANG==="en"?UA+"<span>UA</span>":GB+"<span>EN</span>"); b.style.cssText="margin-left:6px;font-weight:700;flex:none;padding:6px 9px;display:inline-flex;align-items:center;gap:6px";
     b.onclick=()=>{ try{ localStorage.setItem("ownland_lang",LANG==="en"?"uk":"en"); }catch(e){} location.reload(); };
-    lv.insertAdjacentElement("afterend",b); }
+    const hd=lv.closest("header");
+    if(hd&&window.innerWidth>760){ b.style.marginLeft="8px"; hd.appendChild(b); } else { b.innerHTML=(LANG==="en"?UA:GB); b.style.padding="7px 8px"; lv.insertAdjacentElement("afterend",b); } }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",addBtn); else addBtn();
   setTimeout(addBtn,500);
   if(LANG!=="en") return;
