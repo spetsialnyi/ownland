@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797527052">
+<meta name="ownland-build" content="1797527569">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3926,7 +3926,9 @@ async function wLoadAll(){
   WORLD.cities=(await SB.rpc("w_city_stats")).data||[];
   let mine=me0?[...(me0.licences||[WORLD.city])]:[WORLD.city];
   const myB=own.filter(r=>me0&&r.owner===me0.uid&&r.obj[0]==="b").map(r=>+r.obj.slice(2));
-  if(myB.length){ try{ const {data}=await SB.from("w_buildings").select("city").in("id",myB.slice(0,800)); (data||[]).forEach(x=>{ if(!mine.includes(x.city)) mine.push(x.city); }); }catch(e){} }
+  /* 17.12: міста всього майна гравця беремо із сервера (раніше перевірялись лише перші 800 будинків — міста з кількома будинками не відкривались, і дохід у шапці був неповний) */
+  if(myB.length){ let got=false; try{ const {data,error}=await SB.rpc("w_my_cities"); if(!error&&Array.isArray(data)){ data.forEach(c=>{ c=+c; if(!mine.includes(c)&&(WORLD.cities.length?WORLD.cities.some(x=>x.id===c):true)) mine.push(c); }); got=true; } }catch(e){}
+    if(!got){ try{ const {data}=await SB.from("w_buildings").select("city").in("id",myB.slice(0,800)); (data||[]).forEach(x=>{ if(!mine.includes(x.city)) mine.push(x.city); }); }catch(e){} } }
   for(const c of LOADED) if(!mine.includes(c)&&WORLD.cities.some(x=>x.id===c)) mine.push(c);
   await ensureCities(mine);
   /* 16.12: кольори суперників закріплені за порядком приходу у світ (новий гравець не зсуває кольори інших) */
