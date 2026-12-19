@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797707755">
+<meta name="ownland-build" content="1797708127">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3564,15 +3564,21 @@ function settingsDialog(){ const snd=(typeof sndOn!=="undefined")&&sndOn;
     ${typeof wPushDialog==="function"?`<button class="btn" id="stPush" style="display:block;width:100%;text-align:left;margin:6px 0;padding:12px">🔔 <span>Сповіщення на телефон</span></button>`:""}
     <button class="btn" id="stSnd" style="display:block;width:100%;text-align:left;margin:6px 0;padding:12px">${snd?"🔊 <span>Звук: увімк.</span>":"🔇 <span>Звук: вимк.</span>"}</button>
     <button class="btn" id="stIcon" style="display:block;width:100%;text-align:left;margin:6px 0;padding:12px">🎨 <span>Іконка гри</span></button>
+    <button class="btn" id="stLang" style="display:block;width:100%;text-align:left;margin:6px 0;padding:12px">🌐 ${window.LANG==="en"?"Language: English → Українська":"Мова: українська → English"}</button>
     <div class="row"><button class="btn" data-close>Закрити</button></div>`);
   const p=document.getElementById("stPush"); if(p) p.onclick=()=>{ closeModal(true); wPushDialog(); };
   document.getElementById("stSnd").onclick=()=>{ try{ setSound(!sndOn); }catch(e){} settingsDialog(); };
-  document.getElementById("stIcon").onclick=()=>{ closeModal(true); iconDialog(); }; }
+  document.getElementById("stIcon").onclick=()=>{ closeModal(true); iconDialog(); };
+  document.getElementById("stLang").onclick=()=>{ try{ localStorage.setItem("ownland_lang",window.LANG==="en"?"uk":"en"); }catch(e){} location.reload(); }; }
+/* 19.12: шапка на телефоні — без кнопок профілю й мови (вони в «Ще»), рівень показуємо повністю */
+(function(){ const st=document.createElement("style"); st.textContent="@media (max-width:760px){ header #bProf, header #bLang{display:none!important} header #bLvl small{display:none!important} header #bLvl #hLvl{white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none!important} header #bLvl{padding-top:6px!important;padding-bottom:6px!important;max-width:none!important} }";
+  (document.head||document.documentElement).appendChild(st); })();
 /* ===== 16.12: меню «Ще»/«☰» — запросити друга, про гру, політика конфіденційності (і на ПК, і на телефоні) ===== */
 (function(){
   function ext(m){ if(!m.classList.contains("show")||m.querySelector("[data-x]")) return;
     const items=[];
     items.push(["set","⚙️ Налаштування",()=>settingsDialog()]);
+    if(document.getElementById("bProf")&&window.innerWidth<760) items.push(["prof","👤 Профіль",()=>document.getElementById("bProf").click()]);
     if(typeof wAucDialog==="function") items.push(["auc","🔨 Аукціони",()=>wAucDialog()]);
     if(typeof wFillDialog==="function") items.push(["fill","📊 Заповненість міст",()=>wFillDialog()]);
     if(typeof wRefDialog==="function") items.push(["ref","👥 Запросити друга",()=>wRefDialog()]);
@@ -3580,7 +3586,7 @@ function settingsDialog(){ const snd=(typeof sndOn!=="undefined")&&sndOn;
     items.forEach(([k,t,f])=>{ const x=document.createElement("button"); x.dataset.x="1"; x.dataset.k=k; x.textContent=t; x.onclick=(ev)=>{ ev.stopPropagation(); m.classList.remove("show"); f(); }; m.appendChild(x); });
     /* 19.12: спершу все про гру, внизу — загальне (налаштування, правила, про гру) */
     const GAME=["bMine","bStats","bRank","auc","fill","bQuests","bEvents","bBank","bAch","bLvl","bCity","ref","shop","bNew"];
-    const GEN=["set","bTut","bHelp","bAbout","priv"];
+    const GEN=["prof","set","bTut","bHelp","bAbout","priv"];
     const key=b=>b.dataset.m||b.dataset.k||"";
     const rank=b=>{ const k=key(b); let i=GAME.indexOf(k); if(i>=0) return i; i=GEN.indexOf(k); return i>=0?100+i:50; };
     /* 19.12: звук → у «Налаштування»; «Нова гра» у спільному світі не працює — прибираємо */
