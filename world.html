@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797666377">
+<meta name="ownland-build" content="1797673904">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -1389,11 +1389,11 @@ function cityTop(ci){ const cc=CITY_CNT[ci]||{}; return Object.keys(cc).filter(k
 /* 🏛️ Податок лідера міста (10.12, варіант А): прогресивно — ставка діє лише на частку понад поріг, тому покупка ніколи не зменшує дохід */
 const LEAD_BR=[[0.2,0],[0.4,0.1],[0.6,0.2],[1,0.3]];
 function leadEff(s){ let t=0,prev=0; for(const [hi,r] of LEAD_BR){ if(s<=prev) break; t+=(Math.min(s,hi)-prev)*r; prev=hi; } return s>0?t/s:0; }
-function cityShare(k,ci){ const cc=CITY_CNT[ci]; return cc&&cc[k]?cc[k]/(CT[ci].nb||CT[ci].blds.length||1):0; }
+function cityShare(k,ci){ const cc=CITY_CNT[ci]; return cc&&cc[k]?cc[k]/(CT[ci].nAll||CT[ci].nb||CT[ci].blds.length||1):0; }
 function leadTaxHtml(c){ const s=cityShare("p",c.id), e=leadEff(s);
   return `<div class="hint">🏛️ Податок лідера: ваша частка ${(s*100).toFixed(s<0.01?1:0)}% → ${e?(e*100).toFixed(1)+"% з доходу будівель міста":"не сплачуєте"}. До 20% будинків міста — 0%, на частину 20–40% — 10%, 40–60% — 20%, понад 60% — 30%.</div>`; }
 function cityRankHtml(c){ const top=cityTop(c.id); if(!top.length) return "";
-  const tot=c.nb||1, wk=G.wk&&G.wk[c.id];
+  const tot=c.nAll||c.nb||1, wk=G.wk&&G.wk[c.id];
   const rows=top.slice(0,5).map(([k,n],i)=>`<tr${k==="p"?' style="background:#ecfdf5"':""}><td style="padding:3px 6px 3px 0">${["🥇","🥈","🥉"][i]||(i+1)}</td><td style="padding:3px 6px">${ownerHtml(k)}</td><td style="padding:3px 0;text-align:right;white-space:nowrap">${n.toLocaleString("uk-UA")} · ${(n/tot*100).toFixed(n/tot<0.01?1:0)}%</td></tr>`).join("");
   const me=top.findIndex(x=>x[0]==="p");
   return grp("c-rank","🏆 Рейтинг міста"+(me>=0?` · ви ${me+1}-й`:""),`<table style="width:100%;font-size:13px;border-collapse:collapse">${rows}</table>
