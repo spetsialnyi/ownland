@@ -1893,6 +1893,15 @@ let iconsDirty=true;
 let view={x:0,y:0,s:0.15}, dpr=1, W=0, H=0, dirty=true, groups={}, drawQueued=false;
 function resize(){ dpr=window.devicePixelRatio||1; W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; requestDraw(); }
 window.addEventListener("resize",resize);
+/* 20.12: iPhone після клавіатури чи повернення в гру лишає сторінку зсунутою — кнопки видно не там, де вони натискаються. Повертаємо на місце. */
+(()=>{ const typing=()=>{ const e=document.activeElement; return !!e&&(/^(TEXTAREA|SELECT)$/.test(e.tagName)||(e.tagName==="INPUT"&&!/^(checkbox|radio|range|button)$/.test(e.type))); };
+  const fix=()=>{ if(typing()) return; const d=document.scrollingElement, v=window.visualViewport;
+    if(window.scrollX||window.scrollY||(d&&d.scrollTop)||document.body.scrollTop||(v&&v.scale===1&&v.offsetTop>0.5)){ window.scrollTo(0,0); if(d) d.scrollTop=0; document.body.scrollTop=0; }
+    if(cv.clientWidth!==W||cv.clientHeight!==H) resize(); };
+  const later=()=>{ setTimeout(fix,60); setTimeout(fix,400); };
+  document.addEventListener("focusout",later); window.addEventListener("pageshow",later); window.addEventListener("orientationchange",later);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) later(); });
+  if(window.visualViewport) window.visualViewport.addEventListener("resize",later); })();
 function requestDraw(){ if(!drawQueued){ drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; draw(); }); } }
 // Кольори будинків групуються по містах; перемальовується лише місто, де щось змінилось, і лише коли воно на екрані
 // Тіні будинків (03.12): чим більше поверхів, тим довша тінь — карта виглядає об'ємнішою на великому наближенні
