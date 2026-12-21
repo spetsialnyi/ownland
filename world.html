@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797708127">
+<meta name="ownland-build" content="1797874038">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -261,7 +261,6 @@ header.compact .lbl,header.compact1 .lbl.l2{display:none}
     .modal{padding:0;align-items:flex-end}
     .card{max-height:92%;border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
     .legend,.logo{display:none}
-    .osm{bottom:var(--nav);font-size:10px}   /* 20.12: підпис карти має бути видно над нижнім меню */
     .cityTbl .opt{display:none}.cityTbl td,.cityTbl th{padding:6px 4px}.cityTbl .cspan{}
     #actions{display:none!important}
     #bMenu{display:inline-block}
@@ -1888,15 +1887,6 @@ let iconsDirty=true;
 let view={x:0,y:0,s:0.15}, dpr=1, W=0, H=0, dirty=true, groups={}, drawQueued=false;
 function resize(){ dpr=window.devicePixelRatio||1; W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; requestDraw(); }
 window.addEventListener("resize",resize);
-/* 20.12: iPhone після клавіатури чи повернення в гру лишає сторінку зсунутою — кнопки видно не там, де вони натискаються. Повертаємо на місце. */
-(()=>{ const typing=()=>{ const e=document.activeElement; return !!e&&(/^(TEXTAREA|SELECT)$/.test(e.tagName)||(e.tagName==="INPUT"&&!/^(checkbox|radio|range|button)$/.test(e.type))); };
-  const fix=()=>{ if(typing()) return; const d=document.scrollingElement, v=window.visualViewport;
-    if(window.scrollX||window.scrollY||(d&&d.scrollTop)||document.body.scrollTop||(v&&v.scale===1&&v.offsetTop>0.5)){ window.scrollTo(0,0); if(d) d.scrollTop=0; document.body.scrollTop=0; }
-    if(cv.clientWidth!==W||cv.clientHeight!==H) resize(); };
-  const later=()=>{ setTimeout(fix,60); setTimeout(fix,400); };
-  document.addEventListener("focusout",later); window.addEventListener("pageshow",later); window.addEventListener("orientationchange",later);
-  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) later(); });
-  if(window.visualViewport) window.visualViewport.addEventListener("resize",later); })();
 function requestDraw(){ if(!drawQueued){ drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; draw(); }); } }
 // Кольори будинків групуються по містах; перемальовується лише місто, де щось змінилось, і лише коли воно на екрані
 // Тіні будинків (03.12): чим більше поверхів, тим довша тінь — карта виглядає об'ємнішою на великому наближенні
@@ -4287,7 +4277,7 @@ async function wFillDialog(){ const st=(await SB.rpc("w_city_stats")).data||[];
 { const _sc=showCities; showCities=function(){ const r=_sc.apply(this,arguments);
     if(WORLD&&WORLD.ready&&Array.isArray(WORLD.lic)) document.querySelectorAll("#mCard tr[data-city]").forEach(tr=>{ const id=+tr.dataset.city; if(WORLD.lic.includes(id)) return;
       const td=[...tr.children].find(x=>/✓/.test(x.textContent)); if(!td) return;
-      td.innerHTML=`<span class="hint">до 20 буд.</span><br><button class="btn" style="padding:3px 8px;font-size:12px">📜 ${money$(licCost("p",id))}</button>`;
+      td.innerHTML=`<span class="hint">до 20 буд.</span><br><button class="btn" style="padding:3px 8px;font-size:12px">📜 ${money$(wLicCost("p",id))}</button>`;
       td.querySelector("button").onclick=ev=>{ ev.stopPropagation(); buyLic("p",id); }; });
     return r; };
   const bc=document.getElementById("bCity"); if(bc) bc.onclick=showCities; }
