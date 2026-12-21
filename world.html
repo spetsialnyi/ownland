@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797874038">
+<meta name="ownland-build" content="1797874609">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -4281,6 +4281,12 @@ async function wFillDialog(){ const st=(await SB.rpc("w_city_stats")).data||[];
       td.querySelector("button").onclick=ev=>{ ev.stopPropagation(); buyLic("p",id); }; });
     return r; };
   const bc=document.getElementById("bCity"); if(bc) bc.onclick=showCities; }
+
+/* 21.12: гуртові покупки й апгрейди в спільному світі вимкнені — не показуємо їхні кнопки взагалі (раніше кнопки були, а натиск давав «з'явиться згодом», і здавалось, що будинки куплено) */
+try{ bulkHtml=function(){ return ""; }; }catch(e){}
+try{ districtBulkHtml=function(){ return ""; }; }catch(e){}
+try{ bulkUpHtml=function(){ return ""; }; }catch(e){}
+{ const st=document.createElement("style"); st.textContent='details.grp[data-g="s-bulk"],details.grp[data-g="d-bulk"],details.grp[data-g="c-bulk"],details.grp[data-g$="-up"]{display:none!important}'; document.head.appendChild(st); }
 </script>
 </body>
 </html>
