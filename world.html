@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797874860">
+<meta name="ownland-build" content="1797875100">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -4290,6 +4290,9 @@ try{ bulkUpHtml=function(){ return ""; }; }catch(e){}
 /* 21.12: кнопка «Купити вільні гуртом» на панелі вулиці купувала будинки лише в телефоні (сервер нічого не отримував) — блокуємо будь-які гуртові дії */
 document.addEventListener("click",function(ev){ const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="bulk"],[data-act="bulk3"],[data-act="bulkD"],[data-act="bulkUp"],[data-act="bulkup"]');
   if(b){ ev.stopImmediatePropagation(); ev.preventDefault(); toast("🌍 Гуртова купівля у спільному світі з'явиться згодом — купуйте будинки по одному","bad"); } },true);
+/* 21.12: у світі суперників більше ніж 20, а палітра мала 20 відтінків — у 21-го і далі колір був «hsl(undefined…)», і їхні будинки зблизька виглядали вільними */
+{ const _bs=botStyle; botStyle=function(i){ if(i<20) return _bs(i); const h=Math.round((i*137.508)%360), v=i%3, L=[74,64,82][v], D=[42,32,48][v];
+  return {fill:`hsl(${h},${v===1?55:70}%,${L}%)`,stroke:`hsl(${h},55%,${D}%)`,road:`hsl(${h},62%,${L-8}%)`}; }; }
 </script>
 </body>
 </html>
