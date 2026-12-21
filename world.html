@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797875463">
+<meta name="ownland-build" content="1797875922">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3984,12 +3984,14 @@ async function wLoadAll(){
   { lvCache=null; const lv=levelOf("p").n, mx=Math.max(+((me0&&me0.data&&me0.data.maxlv)||0),lv); G.lastLevel=lv; G.maxLevel=mx; if(mx>(+((me0&&me0.data&&me0.data.maxlv)||0))) SB.rpc("w_meta",{p_key:"maxlv",p_n:mx}).then(()=>{}); }
   WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge(); wUncover();
 }
+/* 21.12: після гуртової купівлі приходять тисячі змін підряд — перераховуємо дохід і перемальовуємо не на кожну, а раз на ~0.7 с */
+let W_RC=null; function wSoonRecalc(){ if(W_RC) return; W_RC=setTimeout(()=>{ W_RC=null; lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw(); },700); }
 function wSubscribe(){
   if(WORLD.chan) return;
   WORLD.chan=SB.channel("world").on("postgres_changes",{event:"*",schema:"public",table:"w_own"},p=>{
     if(!WORLD.ready) return; const r=p.eventType==="DELETE"?{obj:p.old.obj,owner:null}:p.new;
     const o=wObj(r.obj); const before=o&&o.owner;
-    wApply(r); if(WORLD.hc) delete WORLD.hc[r.obj]; lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw();
+    wApply(r); if(WORLD.hc) delete WORLD.hc[r.obj]; lvCache=null; MONO=null; wSoonRecalc();
     if(o&&before==="p"&&r.owner&&r.owner!==ME.id){ const t="⚠️ "+(OWN[WORLD.key[r.owner]]||{name:"Гравець"}).name+" перекупив у вас "+objTitle(o); toast(t,"bad"); newsLog(t); sfx("lost"); fxAt(o,"#db4437"); wPullMe(); }
   }).on("postgres_changes",{event:"*",schema:"public",table:"w_quests"},p=>{ wQuests(); 
   }).on("postgres_changes",{event:"INSERT",schema:"public",table:"w_news"},p=>{
@@ -4292,7 +4294,9 @@ async function wBulk(kind,id,what,label){
   try{ for(let i=0;i<30;i++){ const {data,error}=await SB.rpc("w_bulk",{p_kind:kind,p_id:id,p_what:what});
       if(error){ err=wErr(error); break; }
       for(const o of (data.objs||[])) wApply({obj:o,owner:ME.id,tk:0,rl:0,broken:false,shield:0});
-      n+=data.n; sum+=+data.sum; G.money.p=+data.money; stop=data.stop; if(!data.more||!data.n) break; }
+      n+=data.n; sum+=+data.sum; G.money.p=+data.money; stop=data.stop; wSoonRecalc();
+      if(data.more&&data.n) toast(`🛒 Купуємо гуртом… уже ${n} ${label} (${money$(sum)})`);
+      if(!data.more||!data.n) break; }
   } finally { WORLD.busy=false; }
   if(n){ sfx("coin"); toast(`🛒 Куплено гуртом: ${n} ${label} за ${money$(sum)}`+(stop?" · далі не вистачило коштів":""),"gold"); }
   else toast("❌ "+(err||stop||"Нічого не вдалося купити"),"bad");
