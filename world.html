@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797875100">
+<meta name="ownland-build" content="1797875463">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3771,7 +3771,8 @@ setInterval(()=>{ if(!WORLD.t0||WORLD.paused) return; const el=(Date.now()-WORLD
    <li>🏛️ <b>Казна міста</b> поповнюється з податків гравців і ботів у місті та з аукціонів. Власник міста (мер) раз на 30 днів вирішує, на що її витратити: інвестиція в місто (7 днів додатковий дохід усім власникам), гранти новачкам до 5 рівня (до $5 000), ремонт зламаних будинків або поділ між гравцями за кількістю будинків (мер — не більше 30%). Поки мера немає, казна накопичується.</li>
    <li>🏦 <b>Кредит</b>: рівні щоденні платежі, відсотки нараховуються щодня на залишок боргу. Часткове дострокове погашення зменшує щоденний платіж; повне закриття — за окремою сумою в банку, але переплата не менше 50% повних відсотків.</li>
    <li>💬 <b>Чат</b>: загальний чат світу й особисті повідомлення (кнопка «💬 Чат» на карті, «✉️ Написати» в профілі гравця). До 300 символів, раз на 5 секунд, без посилань і лайки; можна заблокувати гравця або поскаржитися на повідомлення. Загальний чат зберігається 7 днів, особисті — 30.</li>
-   <li>Поки недоступні: гуртова купівля й апгрейд, регіони й уся Україна, скупка, магазин. Міста світу: ${(WORLD.cities||[]).map(x=>esc(x.name)).join(", ")}.</li></ul></div>`;
+   <li>🛒 Гуртова купівля працює через сервер: будинки на вулиці (+20%, з рівня 3), у своєму районі (будівлі ×3, вулиці +20%), у своєму місті (будівлі ×5, вулиці ×3, райони +20% з рівня 7). Купується від найдешевшого, поки вистачає грошей.</li>
+   <li>Поки недоступні: гуртові апгрейди, регіони й уся Україна, скупка, магазин. Міста світу: ${(WORLD.cities||[]).map(x=>esc(x.name)).join(", ")}.</li></ul></div>`;
   if(h) h.insertAdjacentHTML("afterend",box);
   c.querySelectorAll("li").forEach(li=>{ if(/1 ігровий день = /.test(li.textContent)&&!li.closest(".sec")) li.innerHTML="<b>Старт</b> — $100. Час і дохід — див. «У спільному світі» вгорі."; }); }; }
 if(TUT[3]) TUT[3].text="🎉 Перше майно твоє! <b>Синя смужка вгорі</b> — хід ігрового дня (1 ігровий день = 1 реальна година, новий день — щогодини о :00). Дохід нараховує сервер щохвилини — навіть коли гра закрита.";
@@ -4282,14 +4283,28 @@ async function wFillDialog(){ const st=(await SB.rpc("w_city_stats")).data||[];
     return r; };
   const bc=document.getElementById("bCity"); if(bc) bc.onclick=showCities; }
 
-/* 21.12: гуртові покупки й апгрейди в спільному світі вимкнені — не показуємо їхні кнопки взагалі (раніше кнопки були, а натиск давав «з'явиться згодом», і здавалось, що будинки куплено) */
-try{ bulkHtml=function(){ return ""; }; }catch(e){}
-try{ districtBulkHtml=function(){ return ""; }; }catch(e){}
+/* 21.12: гуртова купівля у спільному світі — на сервері (w_bulk). Гуртові апгрейди поки вимкнені. */
 try{ bulkUpHtml=function(){ return ""; }; }catch(e){}
-{ const st=document.createElement("style"); st.textContent='details.grp[data-g="s-bulk"],details.grp[data-g="d-bulk"],details.grp[data-g="c-bulk"],details.grp[data-g$="-up"]{display:none!important}'; document.head.appendChild(st); }
-/* 21.12: кнопка «Купити вільні гуртом» на панелі вулиці купувала будинки лише в телефоні (сервер нічого не отримував) — блокуємо будь-які гуртові дії */
-document.addEventListener("click",function(ev){ const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="bulk"],[data-act="bulk3"],[data-act="bulkD"],[data-act="bulkUp"],[data-act="bulkup"]');
-  if(b){ ev.stopImmediatePropagation(); ev.preventDefault(); toast("🌍 Гуртова купівля у спільному світі з'явиться згодом — купуйте будинки по одному","bad"); } },true);
+{ const st=document.createElement("style"); st.textContent='details.grp[data-g$="-up"]{display:none!important}'; document.head.appendChild(st); }
+async function wBulk(kind,id,what,label){
+  if(WORLD.busy){ toast("⏳ Зачекайте — попередня угода ще обробляється"); return; }
+  WORLD.busy=true; toast("🛒 Купуємо гуртом…"); let n=0,sum=0,stop=null,err=null;
+  try{ for(let i=0;i<30;i++){ const {data,error}=await SB.rpc("w_bulk",{p_kind:kind,p_id:id,p_what:what});
+      if(error){ err=wErr(error); break; }
+      for(const o of (data.objs||[])) wApply({obj:o,owner:ME.id,tk:0,rl:0,broken:false,shield:0});
+      n+=data.n; sum+=+data.sum; G.money.p=+data.money; stop=data.stop; if(!data.more||!data.n) break; }
+  } finally { WORLD.busy=false; }
+  if(n){ sfx("coin"); toast(`🛒 Куплено гуртом: ${n} ${label} за ${money$(sum)}`+(stop?" · далі не вистачило коштів":""),"gold"); }
+  else toast("❌ "+(err||stop||"Нічого не вдалося купити"),"bad");
+  afterChange(); setTimeout(wPullMe,800);
+}
+document.addEventListener("click",function(ev){ const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="bulk"],[data-act="bulk3"],[data-act="bulkD"],[data-act="bulkUp"]');
+  if(!b) return; ev.stopImmediatePropagation(); ev.preventDefault(); const act=b.dataset.act, id=+b.dataset.id;
+  if(act==="bulk"){ if(pLv()<LV.bulk){ toast("🔒 Гуртова купівля відкривається на "+lvName(LV.bulk),"bad"); return; } wBulk("s",id,"b","будинків"); }
+  else if(act==="bulk3"){ const k=b.dataset.k, w=b.dataset.what; if(k!=="d"&&k!=="c"){ toast("🌍 Це поки недоступно у спільному світі","bad"); return; } wBulk(k,id,w,w==="b"?"будівель":"вулиць"); }
+  else if(act==="bulkD"){ if(pLv()<LV.dist){ toast("🔒 Райони відкриваються на "+lvName(LV.dist),"bad"); return; } wBulk("c",id,"d","районів"); }
+  else toast("🌍 Гуртові апгрейди у спільному світі з'являться згодом","bad"); },true);
+
 /* 21.12: у світі суперників більше ніж 20, а палітра мала 20 відтінків — у 21-го і далі колір був «hsl(undefined…)», і їхні будинки зблизька виглядали вільними */
 { const _bs=botStyle; botStyle=function(i){ if(i<20) return _bs(i); const h=Math.round((i*137.508)%360), v=i%3, L=[74,64,82][v], D=[42,32,48][v];
   return {fill:`hsl(${h},${v===1?55:70}%,${L}%)`,stroke:`hsl(${h},55%,${D}%)`,road:`hsl(${h},62%,${L-8}%)`}; }; }
