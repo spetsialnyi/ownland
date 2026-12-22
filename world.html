@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797882072">
+<meta name="ownland-build" content="1797883072">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3237,7 +3237,7 @@ function regDialog(){ // кнопка «👤» у шапці
    <div class="row"><button class="btn" id="pRen">Змінити ім'я</button><button class="btn" id="pOut">Вийти</button><button class="btn on" onclick="closeModal()">Закрити</button></div>`);
   document.getElementById("pRen").onclick=()=>nameDialog();
   document.getElementById("pOut").onclick=async()=>{ if(G){ save(); await cloudPush(); }
-    try{ await SB.auth.signOut(); }catch(e){}
+    try{ await (window.__alUid=null,SB.auth.signOut()); }catch(e){}
     try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(WAL_KEY); localStorage.removeItem(UID_KEY); }catch(e){}
     location.reload(); };
 }
@@ -3260,12 +3260,14 @@ async function cloudPull(){
   return {m,d:JSON.parse(m.z?await gunzip(m.body):m.body)};
 }
 async function afterLogin(user){
+  /* 22.12: вхід паролем запускав гру двічі (кнопка + подія SIGNED_IN) — на iPhone це вичерпувало пам'ять */
+  if(window.__alUid===user.id) return; window.__alUid=user.id;
   ME={id:user.id,email:user.email,name:null,allowed:false};
   const ok=await SB.rpc("is_allowed"); ME.allowed=ok.data===true;
   if(!ME.allowed){
     modal(`<h2>🔒 Доступ обмежено</h2><p>Для пошти <b>${esc(ME.email)}</b> доступ до гри закрито (порушення правил, наприклад кілька акаунтів).</p><p class="hint">Якщо це помилка — напишіть на info@playownland.com.</p>
       <div class="row"><button class="btn" id="aOut">Увійти з іншої пошти</button></div>`);
-    document.getElementById("aOut").onclick=async()=>{ await SB.auth.signOut(); loginDialog(); };
+    document.getElementById("aOut").onclick=async()=>{ await (window.__alUid=null,SB.auth.signOut()); loginDialog(); };
     return;
   }
   const pr=await SB.from("profiles").select("name").eq("id",ME.id).maybeSingle(); if(pr.data) ME.name=pr.data.name;
@@ -3384,7 +3386,7 @@ function regDialog(){
   document.getElementById("pRen").onclick=()=>nameDialog();
   document.getElementById("pPw").onclick=()=>passDialog("Встановити / змінити пароль");
   document.getElementById("pOut").onclick=async()=>{ if(G&&!LOCKED){ save(); await cloudPush(); }
-    try{ await SB.auth.signOut(); }catch(e){}
+    try{ await (window.__alUid=null,SB.auth.signOut()); }catch(e){}
     try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(WAL_KEY); localStorage.removeItem(UID_KEY); }catch(e){}
     location.reload(); };
 }
