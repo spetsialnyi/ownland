@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797883072">
+<meta name="ownland-build" content="1797884072">
 <title>OWNLAND · Володіння — онлайн-гра: купуй будинки на карті України</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -691,7 +691,7 @@ const EMPTY=Object.freeze([]);   // 03.12 (пам'ять): спільний по
 const gk=(gx,gy)=>gx*1048576+gy;   // числовий ключ клітинки сітки замість рядка "x,y"
 const REG_NAMES={"Захід":"Західна Україна","Центр":"Центральна Україна","Схід":"Східна Україна","Південь":"Південна Україна"};
 
-function polyTo(p,flat){ let x=flat[0],y=flat[1]; p.moveTo(x,y); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; p.lineTo(x,y); } p.closePath(); }
+function polyTo(p,flat){ let x=flat[0],y=flat[1]; p.moveTo(x,y); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; p.lineTo(x,y); } p.lineTo(flat[0],flat[1]); }   /* 22.12: без closePath — у великих містах він гальмував малювання в рази */
 const BPATH=new Map();   // контури окремих будинків на вимогу (виділення, підсвітка); тримаємо не більше ~3000
 function bPath(b){ let p=BPATH.get(b.id); if(p) return p; if(!b.tileRef) return null; p=new Path2D(); polyTo(p,b.flat); if(BPATH.size>3000) BPATH.clear(); BPATH.set(b.id,p); return p; }
 function decodeAbs(flat){ const pts=[]; let x=flat[0],y=flat[1]; pts.push([x,y]); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; pts.push([x,y]); } return pts; }
@@ -738,7 +738,7 @@ const UNDER_C={f:"#d5e6cc",g:"#dcecd2",w:"#b9d9ec"};
 window.VOLO_UNDER=async(key,b64)=>{ try{ const ci=CIDX[key]; if(ci==null) return;
   const bin=atob(b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
   const U=JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-  const ring=(p,a)=>{ let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } p.closePath(); };
+  const ring=(p,a)=>{ let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } p.lineTo(a[0],a[1]); };   /* 22.12: без closePath — він робив побудову підкладки міста дуже повільною */
   const o={}; for(const k of ["f","g","w"]){ const p=new Path2D(); (U[k]||[]).forEach(poly=>poly.forEach(r=>ring(p,r))); o[k]=p; }
   o.r=(U.r||[]).map(([w,a])=>{ const p=new Path2D(); let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } return [w,p]; });
   CT[ci].under=o; requestDraw(); }catch(e){ console.warn("підкладка",key,e); } };

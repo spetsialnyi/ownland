@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1797883072">
+<meta name="ownland-build" content="1797884072">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -685,7 +685,7 @@ const EMPTY=Object.freeze([]);   // 03.12 (пам'ять): спільний по
 const gk=(gx,gy)=>gx*1048576+gy;   // числовий ключ клітинки сітки замість рядка "x,y"
 const REG_NAMES={"Захід":"Західна Україна","Центр":"Центральна Україна","Схід":"Східна Україна","Південь":"Південна Україна"};
 
-function polyTo(p,flat){ let x=flat[0],y=flat[1]; p.moveTo(x,y); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; p.lineTo(x,y); } p.closePath(); }
+function polyTo(p,flat){ let x=flat[0],y=flat[1]; p.moveTo(x,y); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; p.lineTo(x,y); } p.lineTo(flat[0],flat[1]); }   /* 22.12: без closePath — у великих містах він гальмував малювання в рази */
 const BPATH=new Map();   // контури окремих будинків на вимогу (виділення, підсвітка); тримаємо не більше ~3000
 function bPath(b){ let p=BPATH.get(b.id); if(p) return p; if(!b.tileRef) return null; p=new Path2D(); polyTo(p,b.flat); if(BPATH.size>3000) BPATH.clear(); BPATH.set(b.id,p); return p; }
 function decodeAbs(flat){ const pts=[]; let x=flat[0],y=flat[1]; pts.push([x,y]); for(let i=2;i<flat.length;i+=2){ x+=flat[i]; y+=flat[i+1]; pts.push([x,y]); } return pts; }
@@ -732,7 +732,7 @@ const UNDER_C={f:"#d5e6cc",g:"#dcecd2",w:"#b9d9ec"};
 window.VOLO_UNDER=async(key,b64)=>{ try{ const ci=CIDX[key]; if(ci==null) return;
   const bin=atob(b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
   const U=JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-  const ring=(p,a)=>{ let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } p.closePath(); };
+  const ring=(p,a)=>{ let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } p.lineTo(a[0],a[1]); };   /* 22.12: без closePath — він робив побудову підкладки міста дуже повільною */
   const o={}; for(const k of ["f","g","w"]){ const p=new Path2D(); (U[k]||[]).forEach(poly=>poly.forEach(r=>ring(p,r))); o[k]=p; }
   o.r=(U.r||[]).map(([w,a])=>{ const p=new Path2D(); let x=a[0],y=a[1]; p.moveTo(x,y); for(let i=2;i<a.length;i+=2){ x+=a[i]; y+=a[i+1]; p.lineTo(x,y); } return [w,p]; });
   CT[ci].under=o; requestDraw(); }catch(e){ console.warn("підкладка",key,e); } };
@@ -3731,7 +3731,7 @@ buyerDialog=function(){ const b=(WORLD.me&&WORLD.me.buyer)||{}, act=(+b.until||0
   const e2=document.getElementById("bySave"); if(e2) e2.onclick=()=>go(sets(),false,"💾 Налаштування Скупника збережено");
   const e3=document.getElementById("byPause"); if(e3) e3.onclick=()=>go({on:!(b.on!==false)},false,b.on!==false?"⏸ Скупник на паузі":"▶️ Скупник увімкнено"); };
 // місто відкрили вперше — довантажуємо власників у ньому
-{ const _ec=ensureCity; ensureCity=async function(ci){ const was=LOADED.has(ci); const ok=await _ec(ci); if(ok&&!was&&WORLD.ready){ WORLD.keepCity=ci; await wReloadPlayers(); } return ok; }; }
+{ const _ec=ensureCity; ensureCity=async function(ci){ const was=LOADED.has(ci); const ok=await _ec(ci); if(ok&&!was&&WORLD.ready){ if(WORLD.bgSet&&WORLD.bgSet.has(ci)) wCityRows(ci); else { WORLD.keepCity=ci; await wReloadPlayers(); } } return ok; }; }
 // без дозволу: до 20 будинків у місті; блок дозволу в картці будь-якого об'єкта такого міста
 const W_NOLIC=20;
 { const _rp=renderPanel; renderPanel=function(){ _rp.apply(this,arguments); try{
@@ -3961,7 +3961,13 @@ async function wLoadAll(){
   if(myB.length){ let got=false; try{ const {data,error}=await SB.rpc("w_my_cities"); if(!error&&Array.isArray(data)){ data.forEach(c=>{ c=+c; if(!mine.includes(c)&&(WORLD.cities.length?WORLD.cities.some(x=>x.id===c):true)) mine.push(c); }); got=true; } }catch(e){}
     if(!got){ try{ const {data}=await SB.from("w_buildings").select("city").in("id",myB.slice(0,800)); (data||[]).forEach(x=>{ if(!mine.includes(x.city)) mine.push(x.city); }); }catch(e){} } }
   for(const c of LOADED) if(!mine.includes(c)&&WORLD.cities.some(x=>x.id===c)) mine.push(c);
-  await ensureCities(mine);
+  /* 22.12: спершу вантажимо лише одне місто (останнє, яке гравець дивився, або стартове) — гра відкривається одразу, решта міст довантажується у фоні */
+  let first=null; try{ const lc=localStorage.getItem("ownland_w_city"); if(lc!=null&&mine.includes(+lc)) first=+lc; }catch(e){}
+  if(WORLD.keepCity!=null&&mine.includes(WORLD.keepCity)) first=WORLD.keepCity;
+  if(first==null) first=mine.includes(WORLD.city)?WORLD.city:mine[0];
+  WORLD.bgCities=mine.filter(c=>c!==first&&!LOADED.has(c)); WORLD.ownRows=own;
+  await ensureCities([first]);
+  if(WORLD.keepCity==null&&first!==WORLD.city) WORLD.keepCity=first;
   /* 16.12: кольори суперників закріплені за порядком приходу у світ (новий гравець не зсуває кольори інших) */
   const others=players.filter(p=>p.uid!==ME.id).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.uid).localeCompare(String(b.uid)));
   resetWorld();
@@ -3984,8 +3990,17 @@ async function wLoadAll(){
     if(G.chap>c0) SB.rpc("w_meta",{p_key:"chap",p_n:G.chap}).then(()=>{}); renderChapChip(); }
   // рівень: вікно «Новий рівень» — лише для справді нового максимуму, не після кожного оновлення
   { lvCache=null; const lv=levelOf("p").n, mx=Math.max(+((me0&&me0.data&&me0.data.maxlv)||0),lv); G.lastLevel=lv; G.maxLevel=mx; if(mx>(+((me0&&me0.data&&me0.data.maxlv)||0))) SB.rpc("w_meta",{p_key:"maxlv",p_n:mx}).then(()=>{}); }
-  WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge(); wUncover();
+  WORLD.paused=wd.paused; WORLD.ready=true; paintWorldBadge(); wUncover(); wLoadRest();
 }
+function wCityRows(c){ if(!WORLD.bgSet||!WORLD.bgSet.has(c)) return; WORLD.bgSet.delete(c); const rows=WORLD.ownRows||[];
+  for(const r of rows){ const o=wObj(r.obj); if(o&&(o.city===c||r.obj==="c:"+c)) wApply(r); }
+  if(!WORLD.bgSet.size) WORLD.ownRows=null;
+  try{ pvRebuild&&pvRebuild(); }catch(e){} lvCache=null; MONO=null; if(G){ lastInc=computeIncome(); refresh(); renderLegend(); requestDraw(); } }
+async function wLoadRest(){
+  const list=(WORLD.bgCities||[]).filter(c=>!LOADED.has(c)); WORLD.bgCities=[]; WORLD.bgSet=new Set(list); if(!list.length){ WORLD.ownRows=null; return; }
+  for(const c of list){ await new Promise(r=>setTimeout(r,300)); if(!WORLD.bgSet.has(c)) continue; try{ await ensureCity(c); }catch(e){} }
+}
+setInterval(()=>{ try{ if(WORLD.ready&&curCity!=null&&LOADED.has(curCity)) localStorage.setItem("ownland_w_city",curCity); }catch(e){} },4000);
 /* 21.12: після гуртової купівлі приходять тисячі змін підряд — перераховуємо дохід і перемальовуємо не на кожну, а раз на ~0.7 с */
 let W_RC=null; function wSoonRecalc(){ if(W_RC) return; W_RC=setTimeout(()=>{ W_RC=null; lvCache=null; MONO=null; lastInc=computeIncome(); refresh(); requestDraw(); },700); }
 function wSubscribe(){
