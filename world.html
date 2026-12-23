@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1798008177">
+<meta name="ownland-build" content="1798050564">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -1211,7 +1211,7 @@ function buyDistrictsBulk(c){
   for(const d of list.slice(0,n)){ const cost=Math.round(d.base*(1+bulkMarkup())); G.money.p-=cost; sum+=cost; setOwner(d,"p"); }
   toast(`Куплено ${n} районів у місті ${c.name} за ${money$(sum)}`); afterChange();
 }
-function streetsIn(o){ return o.kind==="u" ? ST.filter(Boolean) : o.kind==="r" ? ST.filter(s=>CT[s.city].reg===o.id) : o.kind==="c" ? ST.filter(s=>s.city===o.id) : ST.filter(s=>s.blds.length && B[s.blds[0]].dist===o.id); }
+function streetsIn(o){ return o.kind==="u" ? ST.filter(Boolean) : o.kind==="r" ? ST.filter(s=>CT[s.city].reg===o.id) : o.kind==="c" ? ST.filter(s=>s.city===o.id && s.blds.length) : ST.filter(s=>s.blds.length && s.dist===o.id); }
 function freeIn(o,what){ return what==="b" ? o.blds.map(i=>B[i]).filter(b=>!b.owner) : streetsIn(o).filter(s=>!s.owner); }
 // Викуп усього вільного з картки (узгоджено 25.11): район — будівлі ×3, вулиці +20%; місто — будівлі ×5, вулиці ×3 (райони +20% окремою кнопкою); Захід — як місто
 const BULK_BY = {d:{b:3,s:1.2}, c:{b:5,s:3}, r:{b:5,s:3}, u:{b:5,s:3}};
