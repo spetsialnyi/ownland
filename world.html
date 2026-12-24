@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1798050564">
+<meta name="ownland-build" content="1798089793">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -3686,7 +3686,7 @@ function wAct(fn,args,ok){ if(WORLD.busy) return; WORLD.busy=true;
   SB.rpc(fn,args).then(({data,error})=>{ WORLD.busy=false; if(error){ toast("❌ "+wErr(error),"bad"); return; }
     if(data&&data.money!=null) G.money.p=+data.money; ok(data); BRK_OPEN=null; lvCache=null; afterChange(); requestDraw(); setTimeout(wPullMe,800); }); }
 repair=function(b){ if(b.owner!=="p"||!b.broken) return; wAct("w_repair",{p_obj:wKey(b)},d=>{ b.broken=false; markBrk(b); toast("🔧 Відремонтовано: "+objTitle(b)+" за "+money$(d.cost)); }); };
-renovate=function(b){ if(b.owner!=="p") return; wAct("w_renovate",{p_obj:wKey(b)},d=>{ b.rl=d.rl; pvSet(b); toast("⬆️ Апгрейд "+b.rl+": "+objTitle(b)+" (+20% доходу)"); sfx("up"); fxAt(b,"#ab47bc","⬆️ "+b.rl); }); };
+renovate=function(b){ if(b.owner!=="p") return; wAct("w_renovate",{p_obj:wKey(b)},d=>{ b.rl=d.rl; pvSet(b); G.stats.renos=(G.stats.renos||0)+1; G.stats.maxRl=Math.max(G.stats.maxRl||0,b.rl); toast("⬆️ Апгрейд "+b.rl+": "+objTitle(b)+" (+20% доходу)"); sfx("up"); fxAt(b,"#ab47bc","⬆️ "+b.rl); }); };
 setBrigade=function(c,on){ wAct("w_brigade",{p_city:c,p_on:!!on},d=>{ wBrig(d.brig); if(on) for(const i of CT[c].blds){ const b=B[i]; if(b.owner==="p"&&b.broken){ b.broken=false; markBrk(b); } }
   toast(on?"👷 Бригаду найнято в місті "+CT[c].name+" за "+money$(d.fee)+": поломки там лагодяться автоматично щодня":"Бригаду в місті "+CT[c].name+" звільнено"); }); };
 // 🏦 банк: кредит і депозити — на сервері
@@ -3749,8 +3749,8 @@ mayorHtml=function(c){ if(c.owner!=="p") return ""; const m=mayorState(c.id), rd
      : MAYOR.rent.days.map((d,i)=>{ const c$=Math.max(50,Math.round(rd*MAYOR.rent.k[i])); return `<button class="act boost" data-act="mRent" data-id="${c.id}" data-d="${i}" ${G.money.p<c$?"disabled":""}>🏛️ Рента 10% на ${d} днів — ${money$(c$)} (≈ +${money$(rd)}/день)</button>`; }).join("");
   return h+`<div class="hint">Штрафи, перевірки, ремонт доріг і конфіскація у спільному світі вимкнені — щоб не цькувати живих гравців.</div></div>`; };
 mayorAct=function(act,id,btn){ if(act!=="mRent"){ wSoon("Цей інструмент мера"); return; }
-  wAct("w_rent",{p_city:id,p_opt:+btn.dataset.d},d=>{ mayorState(id).rentUntil=d.until; toast("🏛️ Міська рента 10% у місті "+CT[id].name+" до "+untilTxt(d.until)+" (за "+money$(d.cost)+")","gold"); }); };
-decree=function(c){ if(pLv()<LV.decree) return; wAct("w_decree",{},d=>{ G.decreeLast=G.day; toast("📜 Указ: завтра свято в місті "+d.cities+" — дохід усіх будівель ×2","gold"); wEvents(); }); };
+  wAct("w_rent",{p_city:id,p_opt:+btn.dataset.d},d=>{ mayorState(id).rentUntil=d.until; G.stats.rents=(G.stats.rents||0)+1; toast("🏛️ Міська рента 10% у місті "+CT[id].name+" до "+untilTxt(d.until)+" (за "+money$(d.cost)+")","gold"); }); };
+decree=function(c){ if(pLv()<LV.decree) return; wAct("w_decree",{},d=>{ G.decreeLast=G.day; G.stats.decrees=(G.stats.decrees||0)+1; toast("📜 Указ: завтра свято в місті "+d.cities+" — дохід усіх будівель ×2","gold"); wEvents(); }); };
 // 📣 реклама на вулиці й 🛡️ охорона — на сервері
 adCost=function(st){ let t=0; for(const i of st.blds){ const b=B[i]; if(b.owner==="p"&&b.main<0) t+=b.inc0*(1+0.2*(b.rl||0)); } return Math.max(10,Math.round(t*0.5*5/1.5)); };
 advertise=function(st){ if(pLv()<LV.ads){ toast("🔒 Реклама відкривається на "+lvName(LV.ads),"bad"); return; }
@@ -3980,7 +3980,7 @@ async function wLoadAll(){
   WORLD.srvInc={}; players.forEach(p=>{ WORLD.srvInc[p.uid]=+p.income_day||0; });
   others.forEach((p,i)=>{ const k="b"+i; WORLD.key[p.uid]=k; WORLD.uid[k]=p.uid; OWN[k].name=p.name; G.money[k]=+p.money; G.lic[k]=p.licences||[p.start_city]; });
   const me=me0; if(me){ G.money.p=+me.money; wBrig(me.brig); wBank(me); wBuyerSync(me.buyer);
-    const dd=me.data||{}; G.chap=+dd.chap||0; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; G.stats.decrees=+dd.decrees||0; if(dd.decree_last) G.decreeLast=+dd.decree_last; }
+    const dd=me.data||{}; G.chap=+dd.chap||0; G.ach=Object.assign({},dd.ach||{}); G.stats.quests=+dd.quests||0; G.stats.renos=+dd.renos||0; G.stats.repelled=+dd.repelled||0; G.stats.loansBack=+dd.loans_back||0; G.stats.defaults=+dd.defaults||0; G.stats.decrees=+dd.decrees||0; G.stats.rents=+dd.rents||0; if(dd.decree_last) G.decreeLast=+dd.decree_last; }
   try{ await SB.rpc("w_quests_now"); }catch(e){} await wQuests();
   for(const r of own) wApply(r);
   G.stats.bought=Math.max(G.stats.bought||0,countOwned("p")); G.stats.maxRl=null;
@@ -4375,6 +4375,13 @@ for(const id of ["alone","west","center","east","south","ukraine","crimea","fine
       if(++bad<2) return; shown=true;
       modal(`<h2>🔑 Потрібно увійти знову</h2><p>Сеанс входу завершився, тому цифри на екрані вже не оновлюються. Ваше майно й гроші на сервері в безпеці.</p><div class="row"><button class="btn on" id="wRelog">Увійти знову</button></div>`);
       document.getElementById("wRelog").onclick=()=>location.reload(); }catch(e){} finally{ wait=false; } }; }
+/* 24.12: досягнення онлайн — лічильники (апгрейди, рента, Указ, завдання, кредити) раз на хвилину звіряються із сервером; дозволи — лише справжні */
+{ for(const [id,n] of [["lic3",3],["licAll",26]]){ const a=ACH.find(x=>x.id===id); if(a) a.ok=()=>(WORLD.lic||[]).length>=n; }
+  async function wStatsPull(){ if(!SB||!ME||!WORLD.ready||document.visibilityState!=="visible") return;
+    try{ const {data}=await SB.from("w_players").select("data").eq("uid",ME.id).maybeSingle(); const d=data&&data.data; if(!d||!G) return;
+      for(const [k,f] of [["renos","renos"],["rents","rents"],["decrees","decrees"],["quests","quests"],["repelled","repelled"],["loansBack","loans_back"],["defaults","defaults"]]) if(d[f]!=null) G.stats[k]=Math.max(+G.stats[k]||0,+d[f]||0);
+      for(const id in (d.ach||{})) if(!G.ach[id]) G.ach[id]=d.ach[id]; }catch(e){} }
+  setInterval(wStatsPull,60000); }
 </script>
 </body>
 </html>
