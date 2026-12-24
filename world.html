@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1798089793">
+<meta name="ownland-build" content="1798092214">
 <title>OWNLAND · Володіння — спільний світ</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -4377,6 +4377,8 @@ for(const id of ["alone","west","center","east","south","ukraine","crimea","fine
       document.getElementById("wRelog").onclick=()=>location.reload(); }catch(e){} finally{ wait=false; } }; }
 /* 24.12: досягнення онлайн — лічильники (апгрейди, рента, Указ, завдання, кредити) раз на хвилину звіряються із сервером; дозволи — лише справжні */
 { for(const [id,n] of [["lic3",3],["licAll",26]]){ const a=ACH.find(x=>x.id===id); if(a) a.ok=()=>(WORLD.lic||[]).length>=n; }
+  // «Пентхаус»: дивимося на самі будинки, а не на лічильник (після входу він порожній)
+  { const u=ACH.find(x=>x.id==="upMax"); if(u) u.ok=()=>{ if((G.stats.maxRl||0)>=RENO_MAX) return true; for(const o of OWNED) if(o.kind==="b"&&o.owner==="p"&&o.rl>=RENO_MAX){ G.stats.maxRl=o.rl; return true; } return false; }; }
   async function wStatsPull(){ if(!SB||!ME||!WORLD.ready||document.visibilityState!=="visible") return;
     try{ const {data}=await SB.from("w_players").select("data").eq("uid",ME.id).maybeSingle(); const d=data&&data.data; if(!d||!G) return;
       for(const [k,f] of [["renos","renos"],["rents","rents"],["decrees","decrees"],["quests","quests"],["repelled","repelled"],["loansBack","loans_back"],["defaults","defaults"]]) if(d[f]!=null) G.stats[k]=Math.max(+G.stats[k]||0,+d[f]||0);
