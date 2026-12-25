@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="ownland-build" content="1798092214">
+<meta name="ownland-build" content="1798183568">
 <title>OWNLAND · Володіння — онлайн-гра: купуй будинки на карті України</title>
 <meta name="description" content="OWNLAND · Володіння — безкоштовна онлайн-гра в браузері: купуй будинки, вулиці, райони й цілі міста на справжніх картах 26 міст України, перекуповуй у суперників і стань власником України.">
 <meta name="keywords" content="володіння гра, гра володіння, ownland, playownland, економічна гра, браузерна гра, онлайн гра, гра про нерухомість, купувати будинки, карта України, монополія, Тернопіль, Львів, Київ, Одеса, Харків, Дніпро">
@@ -2066,6 +2066,10 @@ function wholeMap(){ let a=1e12,b=1e12,c=-1e12,d=-1e12; CT.forEach(t=>{a=Math.mi
   view.s=Math.min(W/(c-a),H/(d-b))*0.85; view.x=W/2-(a+c)/2*view.s; view.y=H/2-(b+d)/2*view.s; requestDraw(); }
 function flyTo(o){ if(o.city!=null){ curCity=o.city; const sel=document.getElementById("citySel"); if(sel) sel.value=o.city; updCityBtn(); } view.s=Math.max(view.s,1.2); view.x=W/2-o.cx*view.s; view.y=H/2-o.cy*view.s; requestDraw(); }
 cv.addEventListener("wheel",e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.2:1/1.2); },{passive:false});
+/* 25.12: дотик до карти відкривав картку просто під пальцем, і той самий дотик натискав у ній кнопку («Купити», «Продати»…).
+   Клік зараховуємо, лише якщо палець опустили не на карту. */
+{ let downEl=null; document.addEventListener("pointerdown",e=>{ downEl=e.target; },true);
+  document.addEventListener("click",e=>{ if(downEl===cv&&e.target!==cv&&e.detail>0){ e.preventDefault(); e.stopImmediatePropagation(); } },true); }
 const ptrs=new Map(); let down=null, pinchD=0;
 cv.addEventListener("pointerdown",e=>{ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{cv.setPointerCapture(e.pointerId);}catch(_){}
   if(ptrs.size===1) down={x:e.clientX,y:e.clientY,moved:0}; else { if(down) down.moved=99; const [a,b]=[...ptrs.values()]; pinchD=Math.hypot(a.x-b.x,a.y-b.y); } cv.classList.add("drag"); });
